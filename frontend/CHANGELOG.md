@@ -1,3 +1,20 @@
+## 0.1.27 (2026-11-30)
+
+### 🩹 Fixes
+
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.81.0 ([306e472](https://github.com/sneat-co/listus/commit/306e472))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.81.0 ([#115](https://github.com/sneat-co/listus/pull/115))
+- **deps:** repair Listus backend Go module manifests ([db7fc5d](https://github.com/sneat-co/listus/commit/db7fc5d))
+- **deps:** repair Listus backend Go module manifests ([#116](https://github.com/sneat-co/listus/pull/116))
+- **deps:** update module github.com/strongo/validation to v0.0.19 ([170d2f0](https://github.com/sneat-co/listus/commit/170d2f0))
+- **deps:** update module github.com/strongo/validation to v0.0.19 ([#117](https://github.com/sneat-co/listus/pull/117))
+- **deps:** update sneat-co dependencies ([88e9219](https://github.com/sneat-co/listus/commit/88e9219))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.86.1 ([#119](https://github.com/sneat-co/listus/pull/119))
+
+### ❤️ Thank You
+
+- Alexander Trakhimenok @trakhimenok
+
 ## 0.1.26 (2026-11-20)
 
 ### 🚀 Features
