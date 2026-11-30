@@ -16,7 +16,7 @@ require (
 	github.com/strongo/random v0.0.3
 	github.com/strongo/slice v0.3.15
 	github.com/strongo/strongoapp v0.31.74
-	github.com/strongo/validation v0.0.18
+	github.com/strongo/validation v0.0.19
 )
 
 require (
