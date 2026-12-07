@@ -1,3 +1,56 @@
+## 0.1.28 (2026-12-07)
+
+### 🩹 Fixes
+
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.81.0 ([306e472](https://github.com/sneat-co/listus/commit/306e472))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.81.0 ([#115](https://github.com/sneat-co/listus/pull/115))
+- **deps:** repair Listus backend Go module manifests ([db7fc5d](https://github.com/sneat-co/listus/commit/db7fc5d))
+- **deps:** repair Listus backend Go module manifests ([#116](https://github.com/sneat-co/listus/pull/116))
+- **deps:** update module github.com/strongo/validation to v0.0.19 ([170d2f0](https://github.com/sneat-co/listus/commit/170d2f0))
+- **deps:** update module github.com/strongo/validation to v0.0.19 ([#117](https://github.com/sneat-co/listus/pull/117))
+- **deps:** update sneat-co dependencies ([88e9219](https://github.com/sneat-co/listus/commit/88e9219))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.86.1 ([#119](https://github.com/sneat-co/listus/pull/119))
+- **deps:** update sneat-co dependencies ([737b0ad](https://github.com/sneat-co/listus/commit/737b0ad))
+- **deps:** update sneat-co dependencies ([#121](https://github.com/sneat-co/listus/pull/121))
+- **deps:** update sneat-co dependencies ([181e9cf](https://github.com/sneat-co/listus/commit/181e9cf))
+- **deps:** update sneat-co dependencies ([#122](https://github.com/sneat-co/listus/pull/122))
+- **deps:** update sneat-co dependencies ([0dc6469](https://github.com/sneat-co/listus/commit/0dc6469))
+- **deps:** update sneat-co dependencies ([#123](https://github.com/sneat-co/listus/pull/123))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.135.9 ([5fdca72](https://github.com/sneat-co/listus/commit/5fdca72))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.135.9 ([#124](https://github.com/sneat-co/listus/pull/124))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.135.10 ([a1b82f3](https://github.com/sneat-co/listus/commit/a1b82f3))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.135.10 ([#125](https://github.com/sneat-co/listus/pull/125))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.87.6 ([9a85e35](https://github.com/sneat-co/listus/commit/9a85e35))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.87.6 ([#126](https://github.com/sneat-co/listus/pull/126))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.135.12 ([0fd7229](https://github.com/sneat-co/listus/commit/0fd7229))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.135.12 ([#127](https://github.com/sneat-co/listus/pull/127))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.135.13 ([ff8a20c](https://github.com/sneat-co/listus/commit/ff8a20c))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.135.13 ([#128](https://github.com/sneat-co/listus/pull/128))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.88.0 ([6360d0b](https://github.com/sneat-co/listus/commit/6360d0b))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.88.0 ([#129](https://github.com/sneat-co/listus/pull/129))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.135.14 ([f78fc49](https://github.com/sneat-co/listus/commit/f78fc49))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.135.14 ([#130](https://github.com/sneat-co/listus/pull/130))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.135.15 ([1102c7b](https://github.com/sneat-co/listus/commit/1102c7b))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.135.15 ([#131](https://github.com/sneat-co/listus/pull/131))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.137.0 ([d842bc8](https://github.com/sneat-co/listus/commit/d842bc8))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.137.0 ([#132](https://github.com/sneat-co/listus/pull/132))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.137.1 ([a3fe18c](https://github.com/sneat-co/listus/commit/a3fe18c))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.137.1 ([#133](https://github.com/sneat-co/listus/pull/133))
+- **deps:** update sneat-co dependencies ([32d24be](https://github.com/sneat-co/listus/commit/32d24be))
+- **deps:** update sneat-co dependencies ([#134](https://github.com/sneat-co/listus/pull/134))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.138.1 ([8fad906](https://github.com/sneat-co/listus/commit/8fad906))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.138.1 ([#135](https://github.com/sneat-co/listus/pull/135))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.89.1 ([476b0dd](https://github.com/sneat-co/listus/commit/476b0dd))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.89.1 ([#136](https://github.com/sneat-co/listus/pull/136))
+- **deps:** update sneat-co dependencies ([d247216](https://github.com/sneat-co/listus/commit/d247216))
+- **deps:** update sneat-co dependencies ([#138](https://github.com/sneat-co/listus/pull/138))
+- **deps:** update sneat-co dependencies ([03e7885](https://github.com/sneat-co/listus/commit/03e7885))
+- **deps:** update sneat-co dependencies ([#139](https://github.com/sneat-co/listus/pull/139))
+
+### ❤️ Thank You
+
+- Alexander Trakhimenok @trakhimenok
+
 ## 0.1.26 (2026-11-20)
 
 ### 🚀 Features
