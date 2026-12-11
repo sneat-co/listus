@@ -7,19 +7,19 @@
       @if (list?.brief) {
         @switch (list.brief.type) {
           @case ("buy") {
-            {{ list.brief.emoji || "🛒" }}
+            {{ listEmoji(list.brief) }}
             To buy &mdash; {{ list.brief.title }}
           }
           @case ("cook") {
-            {{ list.brief.emoji || "🧑‍🍳" }}
+            {{ listEmoji(list.brief) }}
             To cook &mdash; {{ list.brief.title }}
           }
           @case ("watch") {
-            {{ list.brief.emoji || "📽️" }}
+            {{ listEmoji(list.brief) }}
             To watch &mdash; {{ list.brief.title }}
           }
           @default {
-            {{ list.brief.emoji || "📋" }}
+            {{ listEmoji(list.brief) }}
             @if ($listGroupTitle()) {
               <span>{{ $listGroupTitle() }}: </span>
             }

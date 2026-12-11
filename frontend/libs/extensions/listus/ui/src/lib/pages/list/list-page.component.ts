@@ -71,6 +71,7 @@ type ListPagePerforming =
   | 'deleting completed'
   | 'clear list';
 
+import { listEmoji } from '../lists/built-in-lists';
 @Component({
   selector: 'listus-list',
   templateUrl: './list-page.component.html',
@@ -130,6 +131,7 @@ export class ListPageComponent extends BaseListPage {
   private readonly injector = inject(Injector);
   private readonly focusItemID = inject(ActivatedRoute).snapshot.queryParamMap.get('itemID');
 
+  protected readonly listEmoji = listEmoji;
   protected readonly isPersisting = signal(false);
   protected readonly isHideWatched = signal(false);
   protected readonly isReordering = signal(false);

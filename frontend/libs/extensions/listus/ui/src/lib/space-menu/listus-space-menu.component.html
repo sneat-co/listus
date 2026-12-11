@@ -41,9 +41,7 @@
         [disabled]="$disabled()"
         (click)="closeMenu()"
       >
-        @if (list.emoji) {
-          <ion-note slot="start">{{ list.emoji }}</ion-note>
-        }
+        <ion-note slot="start">{{ listEmoji(list) }}</ion-note>
         <ion-label>{{ list.title || list.id }}</ion-label>
       </ion-item>
     }

@@ -101,9 +101,7 @@
                     [color]="list.itemsCount ? '' : 'medium'"
                     style="padding-left: 0.5em"
                   >
-                    @if (list.emoji) {
-                      {{ list.emoji }}
-                    }
+                    {{ listEmoji(list) }}
 
                     {{ list.title }}
                   </ion-label>

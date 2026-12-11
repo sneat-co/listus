@@ -36,6 +36,7 @@ import {
 } from '@sneat/extension-listus-contract';
 import {
   builtInListGroups,
+  listEmoji,
   listGroupsFromBriefs,
 } from '../pages/lists/built-in-lists';
 
@@ -66,6 +67,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ListusSpaceMenuComponent extends SpaceBaseComponent {
+  protected readonly listEmoji = listEmoji;
   protected readonly $disabled = computed(() => !this.$spaceID());
   protected readonly $listGroups = signal<IListGroup[]>([]);
   private readonly $persistedListGroups = signal<IListGroup[]>([]);

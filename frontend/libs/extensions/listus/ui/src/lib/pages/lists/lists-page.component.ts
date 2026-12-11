@@ -47,6 +47,7 @@ import {
   hasNoLists,
   listTypeOptions,
   listGroupsFromBriefs,
+  listEmoji,
   listTypeGroup,
 } from './built-in-lists';
 import {
@@ -160,6 +161,7 @@ export class ListsPageComponent extends SpaceBaseComponent {
     listTypeOptions(this.$newListType()),
   );
   protected readonly listTypeGroup = listTypeGroup;
+  protected readonly listEmoji = listEmoji;
   protected readonly $newListType = signal<ListType>(creatableListTypes[0]);
   protected readonly $newListTitle = signal('');
   private readonly newListNameInput = viewChild<IonInput>('newListName');
