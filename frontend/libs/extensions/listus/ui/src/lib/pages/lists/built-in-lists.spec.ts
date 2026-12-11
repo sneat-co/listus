@@ -3,6 +3,7 @@ import {
   builtInListGroups,
   creatableListTypes,
   hasNoLists,
+  listEmoji,
   listGroupsFromBriefs,
   listTypeGroup,
   listTypeOptions,
@@ -119,5 +120,17 @@ describe('hasNoLists', () => {
         { id: 'buy', type: 'buy', lists: [{ id: 'x', type: 'buy' }] },
       ] as IListGroup[]),
     ).toBe(false);
+  });
+});
+
+describe('listEmoji', () => {
+  it("shows a list's own emoji", () => {
+    expect(listEmoji({ type: 'do', emoji: '🧹' })).toBe('🧹');
+  });
+
+  it("falls back to its type's emoji for a created list", () => {
+    expect(listEmoji({ type: 'do' })).toBe('✅');
+    expect(listEmoji({ type: 'buy', emoji: '' })).toBe('🛒');
+    expect(listEmoji({ type: 'watch' })).toBe('📽️');
   });
 });

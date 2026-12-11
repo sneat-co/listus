@@ -62,6 +62,18 @@ export function listTypeGroup(type: ListType): {
 }
 
 /**
+ * The emoji a list shows: its own, else its type's. A created list has no
+ * emoji of its own ("Emoji is optional, by default uses emoji of the list
+ * type": ListBase in the listus backend).
+ */
+export function listEmoji(list: {
+  readonly emoji?: string;
+  readonly type: ListType;
+}): string {
+  return list.emoji || listTypeGroup(list.type).emoji;
+}
+
+/**
  * The list types a user can create a list of from the lists page, in the
  * order they are offered.
  */

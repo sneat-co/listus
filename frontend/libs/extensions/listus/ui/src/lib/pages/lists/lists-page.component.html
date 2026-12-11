@@ -1,6 +1,6 @@
 <ion-header>
   <ion-toolbar color="light" class="with-end-buttons">
-    @if (appId === "listus") {
+    @if (appId === 'listus') {
       <ion-title>
         <span class="space-title-wide">
           {{ space.type | titlecase }} lists
@@ -53,7 +53,7 @@
               <span style="margin-right: 0.5em">{{ listGroup.emoji }}</span>
             }
 
-            @if (listGroup.title === "Recipes") {
+            @if (listGroup.title === 'Recipes') {
               <span>
                 <a
                   href="https://yo.recipes/#utm_source=listus.app&utm_campaign=lists.page"
@@ -63,7 +63,7 @@
                 >
               </span>
             }
-            @if (listGroup.title !== "Recipes") {
+            @if (listGroup.title !== 'Recipes') {
               <span>{{ listGroup.title }}</span>
             }
           </ion-label>
@@ -101,15 +101,13 @@
                     [color]="list.itemsCount ? '' : 'medium'"
                     style="padding-left: 0.5em"
                   >
-                    @if (list.emoji) {
-                      {{ list.emoji }}
-                    }
+                    {{ listEmoji(list) }}
 
                     {{ list.title }}
                   </ion-label>
                   @if (
                     list.restrictions &&
-                    list.restrictions.includes("adults_only")
+                    list.restrictions.includes('adults_only')
                   ) {
                     <ion-badge
                       slot="end"
@@ -153,7 +151,7 @@
             <ion-text color="medium">
               <p>
                 Create the first list for
-                {{ space.brief?.title || "this space" }}.
+                {{ space.brief?.title || 'this space' }}.
               </p>
             </ion-text>
           </ion-label>
