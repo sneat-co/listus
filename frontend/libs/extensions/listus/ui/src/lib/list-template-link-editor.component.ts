@@ -101,7 +101,7 @@ export class ListTemplateLinkEditorComponent {
     this.valueChange.emit({
       sourceListID,
       destinationListID: destinationStillValid
-        ? current!.destinationListID
+        ? (current?.destinationListID ?? '')
         : '',
     });
   }
