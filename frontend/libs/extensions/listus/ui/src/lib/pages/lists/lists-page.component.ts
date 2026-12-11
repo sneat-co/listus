@@ -1,16 +1,15 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  signal,
+  computed,
   viewChild,
+  signal,
   inject,
 } from '@angular/core';
 import { TitleCasePipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   IonInput,
-  PopoverController,
   IonBackButton,
   IonBadge,
   IonButton,
@@ -22,12 +21,14 @@ import {
   IonItem,
   IonItemDivider,
   IonItemGroup,
-  IonItemOption,
-  IonItemOptions,
   IonItemSliding,
   IonLabel,
   IonMenuButton,
   IonReorderGroup,
+  IonSelect,
+  IonSelectOption,
+  IonSpinner,
+  IonText,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
@@ -35,18 +36,26 @@ import { ContactusServicesModule } from '@sneat/extension-contactus';
 import { APP_INFO, eq, IAppInfo } from '@sneat/core';
 import { SpaceServiceModule } from '@sneat/space-services';
 import {
+  ICreateListRequest,
   IListGroup,
   IListInfo,
   ListType,
 } from '@sneat/extension-listus-contract';
-import { builtInListGroups, listGroupsFromBriefs } from './built-in-lists';
+import {
+  builtInListGroups,
+  creatableListTypes,
+  hasNoLists,
+  listTypeOptions,
+  listGroupsFromBriefs,
+  listTypeGroup,
+} from './built-in-lists';
 import {
   SpaceBaseComponent,
   SpaceComponentBaseParams,
   SpaceSelectorComponent,
 } from '@sneat/space-components';
 import { createShortSpaceInfoFromDbo } from '@sneat/space-models';
-import { of, Subscription } from 'rxjs';
+import { EMPTY, Subscription } from 'rxjs';
 import { switchMap, takeUntil, tap } from 'rxjs/operators';
 import { ListusComponentBaseParams } from '../../listus-component-base-params';
 import {
@@ -54,7 +63,6 @@ import {
   ListusCoreServicesModule,
 } from '../../services';
 import { ConnectionStatusChipComponent } from '../../connection-status-chip.component';
-import { NewListDialogComponent } from './new-list-dialog.component';
 import { ClassName } from '@sneat/ui';
 
 @Component({
@@ -96,7 +104,6 @@ import { ClassName } from '@sneat/ui';
   ],
   imports: [
     TitleCasePipe,
-    FormsModule,
     RouterLink,
     ListusCoreServicesModule,
     ContactusServicesModule,
@@ -116,11 +123,13 @@ import { ClassName } from '@sneat/ui';
     IonItem,
     IonItemSliding,
     IonBadge,
-    IonItemOptions,
     IonBackButton,
     IonToolbar,
-    IonItemOption,
     IonInput,
+    IonSelect,
+    IonSelectOption,
+    IonSpinner,
+    IonText,
     ConnectionStatusChipComponent,
     SpaceSelectorComponent,
   ],
@@ -134,15 +143,29 @@ import { ClassName } from '@sneat/ui';
 export class ListsPageComponent extends SpaceBaseComponent {
   private readonly params = inject(ListusComponentBaseParams);
   private readonly appService = inject<IAppInfo>(APP_INFO);
-  private readonly modalCtrl = inject(PopoverController);
   private readonly listusAppStateService = inject(IListusAppStateService);
 
-  protected readonly newListTitle = viewChild<IonInput>('newListTitle');
-  protected readonly addingToGroup = signal<ListType | undefined>(undefined);
   protected readonly $listGroups = signal<IListGroup[] | undefined>(undefined);
-  protected readonly listTitle = signal('');
   private userCommunesSubscriptions: Subscription[] = [];
   private readonly collapsedGroups = signal<string[] | undefined>(undefined);
+
+  /** Whether the space's persisted lists have been read at least once. */
+  protected readonly $listsLoaded = signal(false);
+  /** The space has no list at all (no built-in, none persisted). */
+  protected readonly $noLists = computed(() =>
+    hasNoLists(this.$listsLoaded(), this.$listGroups()),
+  );
+  /** The "New list" form's types: the common ones, plus a group's own type its "+" picked. */
+  protected readonly $listTypeOptions = computed(() =>
+    listTypeOptions(this.$newListType()),
+  );
+  protected readonly listTypeGroup = listTypeGroup;
+  protected readonly $newListType = signal<ListType>(creatableListTypes[0]);
+  protected readonly $newListTitle = signal('');
+  private readonly newListNameInput = viewChild<IonInput>('newListName');
+  protected readonly $creatingList = signal(false);
+  /** The create_list request in flight, cancelled when the page leaves its space. */
+  private creatingListSub?: Subscription;
 
   /** Notifies the listGroups signal after in-place mutations of groups/lists. */
   private notifyListGroupsChanged(): void {
@@ -178,11 +201,14 @@ export class ListsPageComponent extends SpaceBaseComponent {
     this.spaceIDChanged$
       .pipe(
         tap(() => {
+          this.$listsLoaded.set(false);
           this.listGroups = [];
           this.updateListsFromSpace(undefined);
+          this.resetNewListForm();
         }),
+        // No space, no lists read: the page must not claim "no lists".
         switchMap((spaceID) =>
-          spaceID ? this.params.listService.observeSpaceLists(spaceID) : of({}),
+          spaceID ? this.params.listService.observeSpaceLists(spaceID) : EMPTY,
         ),
         takeUntil(this.destroyed$),
       )
@@ -191,6 +217,7 @@ export class ListsPageComponent extends SpaceBaseComponent {
           this.listGroups = [];
           this.updateListsFromSpace(undefined);
           this.updateListsFromSpace(listGroupsFromBriefs(briefs));
+          this.$listsLoaded.set(true);
         },
         error: this.errorLogger.logErrorHandler('Failed to load lists'),
       });
@@ -199,10 +226,6 @@ export class ListsPageComponent extends SpaceBaseComponent {
   // defaultShortCommuneId: 'family';
   public get appId(): string {
     return this.appService.appId;
-  }
-
-  clearAddingToGroup(): void {
-    this.addingToGroup.set(undefined);
   }
 
   public isCollapsed(group: IListGroup): boolean {
@@ -249,7 +272,11 @@ export class ListsPageComponent extends SpaceBaseComponent {
       this.errorLogger.logError('listType is a required parameter');
       return;
     }
-    this.newList(listType, event).catch(this.errorLogger.logError);
+    // The group's "+" fills in the "New list" form below the groups.
+    this.$newListType.set(listType);
+    this.newListNameInput()
+      ?.setFocus()
+      .catch(this.errorLogger.logErrorHandler('Failed to focus the list name'));
   }
 
   // We need this method as user can be a member of multiple communes
@@ -257,32 +284,6 @@ export class ListsPageComponent extends SpaceBaseComponent {
   // We display groups of lists from all user communes
   // Once a commune DTO loaded we should update combined listGroups[]
   // A good example would be a "to watch movies" group that will have family lists (visible to all family members)
-
-  cancelListCreation(): void {
-    this.addingToGroup.set(undefined);
-  }
-
-  createList(listGroup: IListGroup): void {
-    if (!listGroup.type) {
-      throw new Error('!listGroup.type');
-    }
-    this.addingToGroup.set(undefined);
-    const title = this.listTitle().trim();
-    const listInfo: IListInfo = {
-      id: title,
-      type: listGroup.type,
-      title,
-      emoji: '📝',
-      itemsCount: 0,
-    };
-    if (!listGroup.lists) {
-      listGroup.lists = [];
-    }
-    listGroup.lists.push(listInfo);
-    this.notifyListGroupsChanged();
-    this.listTitle.set('');
-    this.goList(listInfo);
-  }
 
   trackById(index: number, item: IListInfo): string | number {
     return (
@@ -494,36 +495,59 @@ export class ListsPageComponent extends SpaceBaseComponent {
     this.notifyListGroupsChanged();
   }
 
-  private async newList(listType: ListType, event: Event): Promise<void> {
-    const listGroup = this.listGroups?.find((lg) => lg.type === listType);
-    if (!listGroup) {
-      throw new Error('!listGroup');
+  /** The "New list" form's "Create list" action. */
+  protected submitNewList(event: Event): void {
+    event.preventDefault();
+    const title = this.$newListTitle().trim();
+    if (!title || this.$creatingList()) {
+      return;
     }
-    const modalPromise = this.modalCtrl.create({
-      component: NewListDialogComponent,
-      componentProps: {
-        title: `${listGroup.emoji} ${listGroup.title}`,
-      },
-      event,
-    });
-    try {
-      const modal = await modalPromise;
-      if (modal.componentProps) {
-        modal.componentProps['modal'] = modal;
-      }
-      await modal.present();
-      const { data } = await modal.onDidDismiss();
-      if (data) {
-        const listInfo = data as IListInfo;
-        if (listGroup.lists) {
-          listGroup.lists.push(listInfo);
-        } else {
-          listGroup.lists = [listInfo];
-        }
-        this.notifyListGroupsChanged();
-      }
-    } catch (err) {
-      this.errorLogger.logError(err);
+    this.createAndOpenList(this.$newListType(), title);
+  }
+
+  /**
+   * Creates a list in this space (listus/create_list) and opens it. While the
+   * request runs the create action is disabled; a failure is reported and the
+   * user stays here with what they typed.
+   */
+  private createAndOpenList(type: ListType, title: string): void {
+    const space = this.space;
+    if (!space?.id) {
+      this.errorLogger.logError('no space to create a list in');
+      return;
     }
+    this.$creatingList.set(true);
+    this.creatingListSub = this.params.listService
+      // The backend sets the created fields; the request carries these three.
+      .createList({ spaceID: space.id, type, title } as ICreateListRequest)
+      .pipe(takeUntil(this.destroyed$))
+      .subscribe({
+        next: (list) => {
+          this.$creatingList.set(false);
+          this.$newListTitle.set('');
+          this.goList({
+            id: list.id,
+            shortId: list.id,
+            type,
+            title,
+            emoji: listTypeGroup(type).emoji,
+          });
+        },
+        error: (err) => {
+          this.$creatingList.set(false);
+          this.errorLogger.logError(err, 'Failed to create the list');
+        },
+      });
+  }
+
+  /**
+   * A space switch starts the form afresh: a create still in flight for the
+   * previous space is dropped, so it can no longer open a list in this one.
+   */
+  private resetNewListForm(): void {
+    this.creatingListSub?.unsubscribe();
+    this.creatingListSub = undefined;
+    this.$creatingList.set(false);
+    this.$newListTitle.set('');
   }
 }

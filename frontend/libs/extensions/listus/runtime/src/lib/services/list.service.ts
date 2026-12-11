@@ -39,6 +39,7 @@ import {
   IApplyListTemplateRequest,
   IApplyListTemplateResult,
 } from '@sneat/extension-listus-contract';
+import { listShortID } from '../list-id';
 
 @Injectable()
 export class ListService extends ModuleSpaceItemService<IListBrief, IListDbo> {
@@ -63,24 +64,33 @@ export class ListService extends ModuleSpaceItemService<IListBrief, IListDbo> {
       spaceID,
       'ext',
     ) as CollectionReference<IListusSpaceDbo>;
-    return this.listusSpaceRecords.watchByID(extensionRecords, 'listus').pipe(
-      map((record) => record.dbo?.lists || {}),
-    );
+    return this.listusSpaceRecords
+      .watchByID(extensionRecords, 'listus')
+      .pipe(map((record) => record.dbo?.lists || {}));
   }
 
-  public createList(request: ICreateListRequest): Observable<IListContext> {
+  /**
+   * Creates a list (`listus/create_list`). The backend answers with the new
+   * list's canonical `${type}!${shortID}` ID only; the returned context has
+   * the route-facing short ID (`list/:listType/:listID`) and a brief built
+   * from the request, so a caller can open the new list at once.
+   */
+  public createList(
+    request: Pick<ICreateListRequest, 'spaceID' | 'type' | 'title'>,
+  ): Observable<IListContext> {
     return this.sneatApiService
-      .post<IListContext>('listus/create_list', request)
+      .post<{ readonly id: string }>('listus/create_list', request)
       .pipe(
-        map((list) => {
-          if (!list.brief) {
-            if (!list.dbo) {
-              throw new Error('response does not have either brief or dto');
-            }
-            const title = list.dbo.title || list.id;
-            list = { ...list, brief: { ...list.dbo, title } };
+        map((response) => {
+          if (!response?.id) {
+            throw new Error('create_list response has no list id');
           }
-          return list;
+          const id = listShortID(response.id, request.type);
+          const brief = {
+            type: request.type,
+            title: request.title,
+          } as IListBrief;
+          return { id, type: request.type, brief } as IListContext;
         }),
       );
   }
@@ -138,10 +148,7 @@ export class ListService extends ModuleSpaceItemService<IListBrief, IListDbo> {
   public saveListItemDateTask(
     request: ISaveListItemDateTaskRequest,
   ): Observable<ISaveListItemDateTaskResponse> {
-    return this.sneatApiService.post(
-      'listus/item_date_task_save',
-      request,
-    );
+    return this.sneatApiService.post('listus/item_date_task_save', request);
   }
 
   public deleteListItems(request: IDeleteListItemsRequest): Observable<void> {

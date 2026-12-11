@@ -30,10 +30,7 @@
     <ion-item class="sneat-card-header lists-card-space-selector" lines="full">
       <sneat-space-selector />
     </ion-item>
-    @for (
-      listGroup of $listGroups();
-      track listGroup.id || listGroup.type
-    ) {
+    @for (listGroup of $listGroups(); track listGroup.id || listGroup.type) {
       <ion-item-group>
         <ion-item-divider
           (click)="clickGroup(listGroup)"
@@ -130,51 +127,6 @@
                 </ion-item>
               </ion-item-sliding>
             }
-            @if (addingToGroup() === listGroup.type) {
-              <form (ngSubmit)="createList(listGroup)">
-                <ion-item-sliding>
-                  <ion-item>
-                    <ion-buttons slot="start" style="margin: 0">
-                      <ion-button (click)="cancelListCreation()" color="medium">
-                        <ion-icon name="close-outline" />
-                      </ion-button>
-                    </ion-buttons>
-                    <ion-input
-                      #newListTitle
-                      name="title"
-                      placeholder="List name"
-                      [ngModel]="listTitle()"
-                      (ngModelChange)="listTitle.set($event)"
-                    />
-                    <ion-button
-                      fill="outline"
-                      size="small"
-                      [disabled]="!listTitle().trim()"
-                      type="submit"
-                      >Add
-                    </ion-button>
-                  </ion-item>
-                  <!--suppress AngularUndefinedBinding -->
-                  <ion-item-options
-                    slot="start"
-                    (ionSwipe)="clearAddingToGroup()"
-                  >
-                    <ion-item-option (click)="clearAddingToGroup()"
-                      >Cancel
-                    </ion-item-option>
-                  </ion-item-options>
-                  <!--suppress AngularUndefinedBinding -->
-                  <ion-item-options
-                    slot="end"
-                    (ionSwipe)="clearAddingToGroup()"
-                  >
-                    <ion-item-option (click)="clearAddingToGroup()"
-                      >Cancel
-                    </ion-item-option>
-                  </ion-item-options>
-                </ion-item-sliding>
-              </form>
-            }
           </ion-reorder-group>
         }
         <!--				@if (listGroup.type === 'cook') {-->
@@ -186,6 +138,68 @@
         <!--					</ion-item>-->
         <!--				}-->
       </ion-item-group>
+    }
+    @if (space.id) {
+      <!-- Creates a list of any type, also one the space has no group for
+           yet. A company or team space starts with no lists at all, so it
+           also carries the empty state. Creating a list opens it. -->
+      <ion-item-divider color="light">
+        <ion-label>New list</ion-label>
+      </ion-item-divider>
+      @if ($noLists()) {
+        <ion-item lines="full">
+          <ion-label class="ion-text-wrap">
+            <h2>No lists yet</h2>
+            <ion-text color="medium">
+              <p>
+                Create the first list for
+                {{ space.brief?.title || "this space" }}.
+              </p>
+            </ion-text>
+          </ion-label>
+        </ion-item>
+      }
+      <form (submit)="submitNewList($event)">
+        <ion-item lines="full">
+          <ion-select
+            label="Type"
+            name="listType"
+            interface="popover"
+            [value]="$newListType()"
+            [disabled]="$creatingList()"
+            (ionChange)="$newListType.set($event.detail.value)"
+          >
+            @for (type of $listTypeOptions(); track type) {
+              <ion-select-option [value]="type">
+                {{ listTypeGroup(type).emoji }} {{ listTypeGroup(type).title }}
+              </ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+        <ion-item lines="none">
+          <ion-input
+            #newListName
+            label="Name"
+            name="title"
+            placeholder="List name"
+            [disabled]="$creatingList()"
+            [value]="$newListTitle()"
+            (ionInput)="$newListTitle.set($event.detail.value ?? '')"
+          />
+          <ion-button
+            slot="end"
+            type="submit"
+            [disabled]="!$newListTitle().trim() || $creatingList()"
+          >
+            @if ($creatingList()) {
+              <ion-spinner name="lines-small" />
+            } @else {
+              <ion-icon name="add" slot="start" />
+            }
+            Create list
+          </ion-button>
+        </ion-item>
+      </form>
     }
   </ion-card>
 </ion-content>

@@ -38,6 +38,35 @@ export function builtInListGroups(spaceType?: SpaceType): IListGroup[] {
   ];
 }
 
+/** How a group of lists of one type is titled on the lists page. */
+const listTypeGroups: Readonly<
+  Record<ListType, { readonly title: string; readonly emoji: string }>
+> = {
+  buy: { title: 'To Buy', emoji: '🛒' },
+  do: { title: 'To Do', emoji: '✅' },
+  watch: { title: 'To Watch', emoji: '📽️' },
+  read: { title: 'To Read', emoji: '📚' },
+  cook: { title: 'Recipes', emoji: '🍳' },
+  recipes: { title: 'Recipes', emoji: '🍳' },
+  rsvp: { title: 'RSVP', emoji: '💌' },
+  general: { title: 'Lists', emoji: '📋' },
+  other: { title: 'Other lists', emoji: '📋' },
+};
+
+/** The title and emoji of the group that holds lists of `type`. */
+export function listTypeGroup(type: ListType): {
+  readonly title: string;
+  readonly emoji: string;
+} {
+  return listTypeGroups[type] ?? { title: type, emoji: '📋' };
+}
+
+/**
+ * The list types a user can create a list of from the lists page, in the
+ * order they are offered.
+ */
+export const creatableListTypes: readonly ListType[] = ['do', 'buy', 'watch'];
+
 /** Converts the canonical extension-owned list summary into display groups. */
 export function listGroupsFromBriefs(
   briefs: Readonly<Record<string, IListBrief>>,
@@ -55,7 +84,7 @@ export function listGroupsFromBriefs(
       if (!shortID) return;
       let group = groups.get(type);
       if (!group) {
-        group = { id: type, type, lists: [] };
+        group = { id: type, type, ...listTypeGroup(type), lists: [] };
         groups.set(type, group);
       }
       group.lists?.push({
@@ -66,4 +95,22 @@ export function listGroupsFromBriefs(
       });
     });
   return [...groups.values()];
+}
+
+/**
+ * The "New list" form's types: the common ones, plus `selected` when a
+ * group's "+" picked a type outside them (e.g. Recipes in a family space).
+ */
+export function listTypeOptions(selected: ListType): readonly ListType[] {
+  return creatableListTypes.includes(selected)
+    ? creatableListTypes
+    : [...creatableListTypes, selected];
+}
+
+/** Whether a space whose lists were read has none at all. */
+export function hasNoLists(
+  loaded: boolean,
+  groups: readonly IListGroup[] | undefined,
+): boolean {
+  return loaded && !(groups || []).some((group) => group.lists?.length);
 }

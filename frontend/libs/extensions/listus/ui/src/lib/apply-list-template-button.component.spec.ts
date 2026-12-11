@@ -46,9 +46,11 @@ describe('ApplyListTemplateButtonComponent', () => {
     const requests: IApplyListTemplateRequest[] = [];
     const applyListTemplate = vi.fn((request: IApplyListTemplateRequest) => {
       requests.push(request);
-      return attempts
-        .shift()!
-        .asObservable() as Observable<IApplyListTemplateResult>;
+      const attempt = attempts.shift();
+      if (!attempt) {
+        throw new Error('unexpected apply attempt');
+      }
+      return attempt.asObservable() as Observable<IApplyListTemplateResult>;
     });
     TestBed.configureTestingModule({
       providers: [
@@ -64,7 +66,8 @@ describe('ApplyListTemplateButtonComponent', () => {
 
     fixture.componentInstance.apply();
 
-    const firstID = requests[0]!.requestID;
+    const firstID = requests[0]?.requestID;
+    expect(firstID).toBeTruthy();
     lostResponse.error(new Error('Could not add regular items'));
 
     expect(fixture.componentInstance.$applying()).toBe(false);
@@ -72,9 +75,10 @@ describe('ApplyListTemplateButtonComponent', () => {
       'Could not add regular items',
     );
     fixture.componentInstance.apply();
-    expect(requests[1]!.requestID).toBe(firstID);
+    expect(requests[1]?.requestID).toBe(firstID);
     retryResponse.next({ disposition: 'reused' } as IApplyListTemplateResult);
     fixture.componentInstance.apply();
-    expect(requests[2]!.requestID).not.toBe(firstID);
+    expect(requests[2]?.requestID).toBeTruthy();
+    expect(requests[2]?.requestID).not.toBe(firstID);
   });
 });
