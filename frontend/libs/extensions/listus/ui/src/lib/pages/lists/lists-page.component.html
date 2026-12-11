@@ -1,6 +1,6 @@
 <ion-header>
   <ion-toolbar color="light" class="with-end-buttons">
-    @if (appId === "listus") {
+    @if (appId === 'listus') {
       <ion-title>
         <span class="space-title-wide">
           {{ space.type | titlecase }} lists
@@ -30,10 +30,7 @@
     <ion-item class="sneat-card-header lists-card-space-selector" lines="full">
       <sneat-space-selector />
     </ion-item>
-    @for (
-      listGroup of $listGroups();
-      track listGroup.id || listGroup.type
-    ) {
+    @for (listGroup of $listGroups(); track listGroup.id || listGroup.type) {
       <ion-item-group>
         <ion-item-divider
           (click)="clickGroup(listGroup)"
@@ -56,7 +53,7 @@
               <span style="margin-right: 0.5em">{{ listGroup.emoji }}</span>
             }
 
-            @if (listGroup.title === "Recipes") {
+            @if (listGroup.title === 'Recipes') {
               <span>
                 <a
                   href="https://yo.recipes/#utm_source=listus.app&utm_campaign=lists.page"
@@ -66,7 +63,7 @@
                 >
               </span>
             }
-            @if (listGroup.title !== "Recipes") {
+            @if (listGroup.title !== 'Recipes') {
               <span>{{ listGroup.title }}</span>
             }
           </ion-label>
@@ -112,7 +109,7 @@
                   </ion-label>
                   @if (
                     list.restrictions &&
-                    list.restrictions.includes("adults_only")
+                    list.restrictions.includes('adults_only')
                   ) {
                     <ion-badge
                       slot="end"
@@ -186,6 +183,61 @@
         <!--					</ion-item>-->
         <!--				}-->
       </ion-item-group>
+    }
+    @if ($noLists()) {
+      <!-- Empty state: this space has no lists yet (a company or team space
+           has no built-in ones). Creating one opens it. -->
+      <ion-item lines="full">
+        <ion-label class="ion-text-wrap">
+          <h2>No lists yet</h2>
+          <ion-text color="medium">
+            <p>
+              Create the first list for
+              {{ space.brief?.title || 'this space' }}.
+            </p>
+          </ion-text>
+        </ion-label>
+      </ion-item>
+      <form (submit)="createFirstList($event)">
+        <ion-item lines="full">
+          <ion-select
+            label="Type"
+            name="listType"
+            interface="popover"
+            [value]="$newListType()"
+            [disabled]="$creatingList()"
+            (ionChange)="$newListType.set($event.detail.value)"
+          >
+            @for (type of creatableListTypes; track type) {
+              <ion-select-option [value]="type">
+                {{ listTypeGroup(type).emoji }} {{ listTypeGroup(type).title }}
+              </ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+        <ion-item lines="none">
+          <ion-input
+            label="Name"
+            name="title"
+            placeholder="List name"
+            [disabled]="$creatingList()"
+            [value]="$newListTitle()"
+            (ionInput)="$newListTitle.set($event.detail.value ?? '')"
+          />
+          <ion-button
+            slot="end"
+            type="submit"
+            [disabled]="!$newListTitle().trim() || $creatingList()"
+          >
+            @if ($creatingList()) {
+              <ion-spinner name="lines-small" />
+            } @else {
+              <ion-icon name="add" slot="start" />
+            }
+            Create list
+          </ion-button>
+        </ion-item>
+      </form>
     }
   </ion-card>
 </ion-content>

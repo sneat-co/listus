@@ -1,12 +1,22 @@
-import { builtInListGroups, listGroupsFromBriefs } from './built-in-lists';
+import {
+  builtInListGroups,
+  creatableListTypes,
+  listGroupsFromBriefs,
+  listTypeGroup,
+} from './built-in-lists';
 
 describe('builtInListGroups', () => {
-  it.each(['personal', 'family'] as const)('provides starter lists for a %s space', (spaceType) => {
-    expect(builtInListGroups(spaceType)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ type: 'buy' }),
-      expect.objectContaining({ type: 'do' }),
-    ]));
-  });
+  it.each(['personal', 'family'] as const)(
+    'provides starter lists for a %s space',
+    (spaceType) => {
+      expect(builtInListGroups(spaceType)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ type: 'buy' }),
+          expect.objectContaining({ type: 'do' }),
+        ]),
+      );
+    },
+  );
 
   it('does not treat unrelated group spaces as personal', () => {
     expect(builtInListGroups('group')).toEqual([]);
@@ -14,7 +24,10 @@ describe('builtInListGroups', () => {
 });
 
 describe('listGroupsFromBriefs', () => {
-  const created = { createdAt: { seconds: 1, nanoseconds: 0 }, createdBy: 'u1' };
+  const created = {
+    createdAt: { seconds: 1, nanoseconds: 0 },
+    createdBy: 'u1',
+  };
 
   it('groups canonical extension-owned briefs and keeps short route IDs', () => {
     expect(
@@ -26,13 +39,21 @@ describe('listGroupsFromBriefs', () => {
       {
         id: 'buy',
         type: 'buy',
+        title: 'To Buy',
+        emoji: '🛒',
         lists: [
-          expect.objectContaining({ id: 'food', shortId: 'food', title: 'Food' }),
+          expect.objectContaining({
+            id: 'food',
+            shortId: 'food',
+            title: 'Food',
+          }),
         ],
       },
       {
         id: 'do',
         type: 'do',
+        title: 'To Do',
+        emoji: '✅',
         lists: [
           expect.objectContaining({
             id: 'payments',
@@ -51,5 +72,20 @@ describe('listGroupsFromBriefs', () => {
         'buy!wrong': { ...created, type: 'do', title: 'Wrong type' },
       }),
     ).toEqual([]);
+  });
+});
+
+describe('listTypeGroup', () => {
+  it('titles every creatable list type', () => {
+    for (const type of creatableListTypes) {
+      expect(listTypeGroup(type).title).toMatch(/^To /);
+    }
+  });
+
+  it('falls back to the type for an unknown one', () => {
+    expect(listTypeGroup('nope' as never)).toEqual({
+      title: 'nope',
+      emoji: '📋',
+    });
   });
 });

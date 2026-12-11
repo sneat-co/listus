@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   signal,
   viewChild,
   inject,
@@ -28,6 +29,10 @@ import {
   IonLabel,
   IonMenuButton,
   IonReorderGroup,
+  IonSelect,
+  IonSelectOption,
+  IonSpinner,
+  IonText,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
@@ -35,11 +40,17 @@ import { ContactusServicesModule } from '@sneat/extension-contactus';
 import { APP_INFO, eq, IAppInfo } from '@sneat/core';
 import { SpaceServiceModule } from '@sneat/space-services';
 import {
+  ICreateListRequest,
   IListGroup,
   IListInfo,
   ListType,
 } from '@sneat/extension-listus-contract';
-import { builtInListGroups, listGroupsFromBriefs } from './built-in-lists';
+import {
+  builtInListGroups,
+  creatableListTypes,
+  listGroupsFromBriefs,
+  listTypeGroup,
+} from './built-in-lists';
 import {
   SpaceBaseComponent,
   SpaceComponentBaseParams,
@@ -121,6 +132,10 @@ import { ClassName } from '@sneat/ui';
     IonToolbar,
     IonItemOption,
     IonInput,
+    IonSelect,
+    IonSelectOption,
+    IonSpinner,
+    IonText,
     ConnectionStatusChipComponent,
     SpaceSelectorComponent,
   ],
@@ -143,6 +158,21 @@ export class ListsPageComponent extends SpaceBaseComponent {
   protected readonly listTitle = signal('');
   private userCommunesSubscriptions: Subscription[] = [];
   private readonly collapsedGroups = signal<string[] | undefined>(undefined);
+
+  /** Whether the space's persisted lists have been read at least once. */
+  protected readonly $listsLoaded = signal(false);
+  /** The space has no list at all (no built-in, none persisted). */
+  protected readonly $noLists = computed(
+    () =>
+      this.$listsLoaded() &&
+      !(this.$listGroups() || []).some((group) => group.lists?.length),
+  );
+  /** The empty state's create form. */
+  protected readonly creatableListTypes = creatableListTypes;
+  protected readonly listTypeGroup = listTypeGroup;
+  protected readonly $newListType = signal<ListType>(creatableListTypes[0]);
+  protected readonly $newListTitle = signal('');
+  protected readonly $creatingList = signal(false);
 
   /** Notifies the listGroups signal after in-place mutations of groups/lists. */
   private notifyListGroupsChanged(): void {
@@ -178,6 +208,7 @@ export class ListsPageComponent extends SpaceBaseComponent {
     this.spaceIDChanged$
       .pipe(
         tap(() => {
+          this.$listsLoaded.set(false);
           this.listGroups = [];
           this.updateListsFromSpace(undefined);
         }),
@@ -191,6 +222,7 @@ export class ListsPageComponent extends SpaceBaseComponent {
           this.listGroups = [];
           this.updateListsFromSpace(undefined);
           this.updateListsFromSpace(listGroupsFromBriefs(briefs));
+          this.$listsLoaded.set(true);
         },
         error: this.errorLogger.logErrorHandler('Failed to load lists'),
       });
@@ -503,6 +535,7 @@ export class ListsPageComponent extends SpaceBaseComponent {
       component: NewListDialogComponent,
       componentProps: {
         title: `${listGroup.emoji} ${listGroup.title}`,
+        listType,
       },
       event,
     });
@@ -513,17 +546,56 @@ export class ListsPageComponent extends SpaceBaseComponent {
       }
       await modal.present();
       const { data } = await modal.onDidDismiss();
-      if (data) {
-        const listInfo = data as IListInfo;
-        if (listGroup.lists) {
-          listGroup.lists.push(listInfo);
-        } else {
-          listGroup.lists = [listInfo];
-        }
-        this.notifyListGroupsChanged();
+      const title = (data as IListInfo | undefined)?.title?.trim();
+      if (title) {
+        this.createAndOpenList(listType, title);
       }
     } catch (err) {
       this.errorLogger.logError(err);
     }
+  }
+
+  /** The empty state's "Create list" action. */
+  protected createFirstList(event: Event): void {
+    event.preventDefault();
+    const title = this.$newListTitle().trim();
+    if (!title || this.$creatingList()) {
+      return;
+    }
+    this.createAndOpenList(this.$newListType(), title);
+  }
+
+  /**
+   * Creates a list in this space (listus/create_list) and opens it. While the
+   * request runs the create action is disabled; a failure is reported and the
+   * user stays here with what they typed.
+   */
+  private createAndOpenList(type: ListType, title: string): void {
+    const space = this.space;
+    if (!space?.id) {
+      this.errorLogger.logError('no space to create a list in');
+      return;
+    }
+    this.$creatingList.set(true);
+    this.params.listService
+      // The backend sets the created fields; the request carries these three.
+      .createList({ spaceID: space.id, type, title } as ICreateListRequest)
+      .subscribe({
+        next: (list) => {
+          this.$creatingList.set(false);
+          this.$newListTitle.set('');
+          this.goList({
+            id: list.id,
+            shortId: list.id,
+            type,
+            title,
+            emoji: listTypeGroup(type).emoji,
+          });
+        },
+        error: (err) => {
+          this.$creatingList.set(false);
+          this.errorLogger.logError(err, 'Failed to create the list');
+        },
+      });
   }
 }

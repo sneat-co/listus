@@ -38,6 +38,35 @@ export function builtInListGroups(spaceType?: SpaceType): IListGroup[] {
   ];
 }
 
+/** How a group of lists of one type is titled on the lists page. */
+const listTypeGroups: Readonly<
+  Record<ListType, { readonly title: string; readonly emoji: string }>
+> = {
+  buy: { title: 'To Buy', emoji: '🛒' },
+  do: { title: 'To Do', emoji: '✅' },
+  watch: { title: 'To Watch', emoji: '📽️' },
+  read: { title: 'To Read', emoji: '📚' },
+  cook: { title: 'Recipes', emoji: '🍳' },
+  recipes: { title: 'Recipes', emoji: '🍳' },
+  rsvp: { title: 'RSVP', emoji: '💌' },
+  general: { title: 'Lists', emoji: '📋' },
+  other: { title: 'Other lists', emoji: '📋' },
+};
+
+/** The title and emoji of the group that holds lists of `type`. */
+export function listTypeGroup(type: ListType): {
+  readonly title: string;
+  readonly emoji: string;
+} {
+  return listTypeGroups[type] ?? { title: type, emoji: '📋' };
+}
+
+/**
+ * The list types a user can create a list of from the lists page, in the
+ * order they are offered.
+ */
+export const creatableListTypes: readonly ListType[] = ['do', 'buy', 'watch'];
+
 /** Converts the canonical extension-owned list summary into display groups. */
 export function listGroupsFromBriefs(
   briefs: Readonly<Record<string, IListBrief>>,
@@ -55,7 +84,7 @@ export function listGroupsFromBriefs(
       if (!shortID) return;
       let group = groups.get(type);
       if (!group) {
-        group = { id: type, type, lists: [] };
+        group = { id: type, type, ...listTypeGroup(type), lists: [] };
         groups.set(type, group);
       }
       group.lists?.push({
