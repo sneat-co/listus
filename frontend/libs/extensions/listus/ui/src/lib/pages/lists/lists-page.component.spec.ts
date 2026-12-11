@@ -1,6 +1,6 @@
 import { signal, WritableSignal } from '@angular/core';
 import { IListGroup, ListType } from '@sneat/extension-listus-contract';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ListsPageComponent } from './lists-page.component';
 
@@ -15,9 +15,14 @@ type Page = {
   $creatingList: WritableSignal<boolean>;
   space?: { id: string; type: string };
   params: { listService: { createList: ReturnType<typeof vi.fn> } };
-  errorLogger: { logError: ReturnType<typeof vi.fn> };
+  errorLogger: {
+    logError: ReturnType<typeof vi.fn>;
+    logErrorHandler: ReturnType<typeof vi.fn>;
+  };
   goList: ReturnType<typeof vi.fn>;
-  createFirstList(event: Event): void;
+  submitNewList(event: Event): void;
+  resetNewListForm(): void;
+  destroyed$: Subject<void>;
   addTo(event: Event, listType?: ListType): void;
   newListNameInput: () => { setFocus: ReturnType<typeof vi.fn> } | undefined;
 };
@@ -33,11 +38,16 @@ function newPage(
   page.$newListTitle = signal('');
   page.$creatingList = signal(false);
   Object.defineProperty(page, 'space', {
+    configurable: true,
     value: { id: 'acme', type: 'company' },
   });
   page.params = { listService: { createList: vi.fn(createList) } };
-  page.errorLogger = { logError: vi.fn() };
+  page.errorLogger = {
+    logError: vi.fn(),
+    logErrorHandler: vi.fn(() => vi.fn()),
+  };
   page.goList = vi.fn();
+  page.destroyed$ = new Subject<void>();
   const nameInput = { setFocus: vi.fn(() => Promise.resolve()) };
   page.newListNameInput = () => nameInput;
   return page;
@@ -50,7 +60,7 @@ describe('ListsPageComponent "New list" form', () => {
     const page = newPage();
     page.$newListType.set('watch');
     page.$newListTitle.set('  Movies  ');
-    page.createFirstList(submit());
+    page.submitNewList(submit());
     expect(page.params.listService.createList).toHaveBeenCalledWith({
       spaceID: 'acme',
       type: 'watch',
@@ -66,14 +76,14 @@ describe('ListsPageComponent "New list" form', () => {
   it('does nothing for a blank name', () => {
     const page = newPage();
     page.$newListTitle.set('   ');
-    page.createFirstList(submit());
+    page.submitNewList(submit());
     expect(page.params.listService.createList).not.toHaveBeenCalled();
   });
 
   it('reports a failed create and keeps what the user typed', () => {
     const page = newPage(() => throwError(() => new Error('boom')));
     page.$newListTitle.set('Q1');
-    page.createFirstList(submit());
+    page.submitNewList(submit());
     expect(page.errorLogger.logError).toHaveBeenCalledWith(
       expect.any(Error),
       'Failed to create the list',
@@ -93,5 +103,48 @@ describe('ListsPageComponent "New list" form', () => {
     expect(page.$newListType()).toBe('buy');
     expect(page.newListNameInput()?.setFocus).toHaveBeenCalled();
     expect(page.params.listService.createList).not.toHaveBeenCalled();
+  });
+
+  describe('while create_list is in flight', () => {
+    let response: Subject<unknown>;
+    let page: Page;
+
+    beforeEach(() => {
+      response = new Subject();
+      page = newPage(() => response);
+      page.$newListTitle.set('Q1');
+      page.submitNewList(submit());
+    });
+
+    it('disables a second submit', () => {
+      expect(page.$creatingList()).toBe(true);
+      page.submitNewList(submit());
+      expect(page.params.listService.createList).toHaveBeenCalledOnce();
+    });
+
+    it('does not open the list once the page has left its space', () => {
+      page.resetNewListForm();
+      expect(page.$creatingList()).toBe(false);
+      expect(page.$newListTitle()).toBe('');
+      response.next({ id: 'AbC', type: 'do' });
+      expect(page.goList).not.toHaveBeenCalled();
+    });
+
+    it('does not open the list once the page is destroyed', () => {
+      page.destroyed$.next();
+      response.next({ id: 'AbC', type: 'do' });
+      expect(page.goList).not.toHaveBeenCalled();
+    });
+  });
+
+  it('reports, and sends nothing, without a space', () => {
+    const page = newPage();
+    Object.defineProperty(page, 'space', { value: undefined });
+    page.$newListTitle.set('Q1');
+    page.submitNewList(submit());
+    expect(page.params.listService.createList).not.toHaveBeenCalled();
+    expect(page.errorLogger.logError).toHaveBeenCalledWith(
+      'no space to create a list in',
+    );
   });
 });

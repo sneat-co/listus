@@ -139,10 +139,10 @@
         <!--				}-->
       </ion-item-group>
     }
-    @if ($listsLoaded()) {
+    @if (space.id) {
       <!-- Creates a list of any type, also one the space has no group for
-           yet. A company or team space starts with no lists at all, so this
-           doubles as the empty state. Creating a list opens it. -->
+           yet. A company or team space starts with no lists at all, so it
+           also carries the empty state. Creating a list opens it. -->
       <ion-item-divider color="light">
         <ion-label>New list</ion-label>
       </ion-item-divider>
@@ -159,7 +159,7 @@
           </ion-label>
         </ion-item>
       }
-      <form (submit)="createFirstList($event)">
+      <form (submit)="submitNewList($event)">
         <ion-item lines="full">
           <ion-select
             label="Type"

@@ -55,7 +55,7 @@ import {
   SpaceSelectorComponent,
 } from '@sneat/space-components';
 import { createShortSpaceInfoFromDbo } from '@sneat/space-models';
-import { of, Subscription } from 'rxjs';
+import { EMPTY, Subscription } from 'rxjs';
 import { switchMap, takeUntil, tap } from 'rxjs/operators';
 import { ListusComponentBaseParams } from '../../listus-component-base-params';
 import {
@@ -155,8 +155,7 @@ export class ListsPageComponent extends SpaceBaseComponent {
   protected readonly $noLists = computed(() =>
     hasNoLists(this.$listsLoaded(), this.$listGroups()),
   );
-  /** The "New list" form (also the empty state). */
-  /** The form's types: the common ones, plus a group's own type its "+" picked. */
+  /** The "New list" form's types: the common ones, plus a group's own type its "+" picked. */
   protected readonly $listTypeOptions = computed(() =>
     listTypeOptions(this.$newListType()),
   );
@@ -165,6 +164,8 @@ export class ListsPageComponent extends SpaceBaseComponent {
   protected readonly $newListTitle = signal('');
   private readonly newListNameInput = viewChild<IonInput>('newListName');
   protected readonly $creatingList = signal(false);
+  /** The create_list request in flight, cancelled when the page leaves its space. */
+  private creatingListSub?: Subscription;
 
   /** Notifies the listGroups signal after in-place mutations of groups/lists. */
   private notifyListGroupsChanged(): void {
@@ -203,9 +204,11 @@ export class ListsPageComponent extends SpaceBaseComponent {
           this.$listsLoaded.set(false);
           this.listGroups = [];
           this.updateListsFromSpace(undefined);
+          this.resetNewListForm();
         }),
+        // No space, no lists read: the page must not claim "no lists".
         switchMap((spaceID) =>
-          spaceID ? this.params.listService.observeSpaceLists(spaceID) : of({}),
+          spaceID ? this.params.listService.observeSpaceLists(spaceID) : EMPTY,
         ),
         takeUntil(this.destroyed$),
       )
@@ -271,7 +274,9 @@ export class ListsPageComponent extends SpaceBaseComponent {
     }
     // The group's "+" fills in the "New list" form below the groups.
     this.$newListType.set(listType);
-    void this.newListNameInput()?.setFocus();
+    this.newListNameInput()
+      ?.setFocus()
+      .catch(this.errorLogger.logErrorHandler('Failed to focus the list name'));
   }
 
   // We need this method as user can be a member of multiple communes
@@ -491,7 +496,7 @@ export class ListsPageComponent extends SpaceBaseComponent {
   }
 
   /** The "New list" form's "Create list" action. */
-  protected createFirstList(event: Event): void {
+  protected submitNewList(event: Event): void {
     event.preventDefault();
     const title = this.$newListTitle().trim();
     if (!title || this.$creatingList()) {
@@ -512,9 +517,10 @@ export class ListsPageComponent extends SpaceBaseComponent {
       return;
     }
     this.$creatingList.set(true);
-    this.params.listService
+    this.creatingListSub = this.params.listService
       // The backend sets the created fields; the request carries these three.
       .createList({ spaceID: space.id, type, title } as ICreateListRequest)
+      .pipe(takeUntil(this.destroyed$))
       .subscribe({
         next: (list) => {
           this.$creatingList.set(false);
@@ -532,5 +538,16 @@ export class ListsPageComponent extends SpaceBaseComponent {
           this.errorLogger.logError(err, 'Failed to create the list');
         },
       });
+  }
+
+  /**
+   * A space switch starts the form afresh: a create still in flight for the
+   * previous space is dropped, so it can no longer open a list in this one.
+   */
+  private resetNewListForm(): void {
+    this.creatingListSub?.unsubscribe();
+    this.creatingListSub = undefined;
+    this.$creatingList.set(false);
+    this.$newListTitle.set('');
   }
 }

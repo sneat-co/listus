@@ -78,6 +78,7 @@ describe('ApplyListTemplateButtonComponent', () => {
     expect(requests[1]?.requestID).toBe(firstID);
     retryResponse.next({ disposition: 'reused' } as IApplyListTemplateResult);
     fixture.componentInstance.apply();
+    expect(requests[2]?.requestID).toBeTruthy();
     expect(requests[2]?.requestID).not.toBe(firstID);
   });
 });
