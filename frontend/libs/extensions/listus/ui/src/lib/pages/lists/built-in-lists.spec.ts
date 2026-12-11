@@ -1,8 +1,11 @@
+import { IListGroup } from '@sneat/extension-listus-contract';
 import {
   builtInListGroups,
   creatableListTypes,
+  hasNoLists,
   listGroupsFromBriefs,
   listTypeGroup,
+  listTypeOptions,
 } from './built-in-lists';
 
 describe('builtInListGroups', () => {
@@ -87,5 +90,34 @@ describe('listTypeGroup', () => {
       title: 'nope',
       emoji: '📋',
     });
+  });
+});
+
+describe('listTypeOptions', () => {
+  it('offers the common types', () => {
+    expect(listTypeOptions('do')).toEqual(['do', 'buy', 'watch']);
+  });
+
+  it("adds a group's own type that is not a common one", () => {
+    expect(listTypeOptions('cook')).toEqual(['do', 'buy', 'watch', 'cook']);
+  });
+});
+
+describe('hasNoLists', () => {
+  it('is false until the lists were read', () => {
+    expect(hasNoLists(false, [])).toBe(false);
+  });
+
+  it('is true for a read space with only empty groups', () => {
+    expect(hasNoLists(true, undefined)).toBe(true);
+    expect(hasNoLists(true, [{ id: 'do', type: 'do', lists: [] }])).toBe(true);
+  });
+
+  it('is false once any group has a list', () => {
+    expect(
+      hasNoLists(true, [
+        { id: 'buy', type: 'buy', lists: [{ id: 'x', type: 'buy' }] },
+      ] as IListGroup[]),
+    ).toBe(false);
   });
 });

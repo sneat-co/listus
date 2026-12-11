@@ -96,3 +96,21 @@ export function listGroupsFromBriefs(
     });
   return [...groups.values()];
 }
+
+/**
+ * The "New list" form's types: the common ones, plus `selected` when a
+ * group's "+" picked a type outside them (e.g. Recipes in a family space).
+ */
+export function listTypeOptions(selected: ListType): readonly ListType[] {
+  return creatableListTypes.includes(selected)
+    ? creatableListTypes
+    : [...creatableListTypes, selected];
+}
+
+/** Whether a space whose lists were read has none at all. */
+export function hasNoLists(
+  loaded: boolean,
+  groups: readonly IListGroup[] | undefined,
+): boolean {
+  return loaded && !(groups || []).some((group) => group.lists?.length);
+}
