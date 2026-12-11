@@ -1,4 +1,4 @@
-import { IListGroup } from '@sneat/extension-listus-contract';
+import { IListGroup, ListType } from '@sneat/extension-listus-contract';
 import {
   builtInListGroups,
   creatableListTypes,
@@ -132,5 +132,9 @@ describe('listEmoji', () => {
     expect(listEmoji({ type: 'do' })).toBe('✅');
     expect(listEmoji({ type: 'buy', emoji: '' })).toBe('🛒');
     expect(listEmoji({ type: 'watch' })).toBe('📽️');
+  });
+
+  it('falls back to the generic list emoji for an unknown type', () => {
+    expect(listEmoji({ type: 'unknown' as ListType })).toBe('📋');
   });
 });
