@@ -1,6 +1,6 @@
 {
   "name": "@sneat/extension-listus",
-  "version": "0.1.32",
+  "version": "0.1.38",
   "publishConfig": {
     "access": "public"
   },
