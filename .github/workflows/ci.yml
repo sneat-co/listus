@@ -16,14 +16,14 @@ jobs:
   release-bookkeeping:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Test release publication intent
         run: node --test .github/scripts/listus-release-intent.test.mjs
 
   architecture:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Enforce backend dependency direction
         shell: bash
         run: |
@@ -78,8 +78,8 @@ jobs:
       GOWORK: "off"
       GOPRIVATE: github.com/sneat-co
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
