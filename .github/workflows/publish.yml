@@ -27,7 +27,7 @@ jobs:
     outputs:
       publish: ${{ steps.intent.outputs.publish }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Distinguish published bookkeeping from source changes
         id: intent
         env:
@@ -59,7 +59,7 @@ jobs:
     steps:
       - name: Check out the release branch, if publish-listus.sh pushed one
         id: checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         continue-on-error: true
         with:
           ref: release/listus-${{ github.run_id }}
