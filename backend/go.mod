@@ -11,7 +11,7 @@ require (
 	github.com/sneat-co/sneat-ext-contracts/calendarius v0.29.0
 	github.com/sneat-co/sneat-ext-contracts/listus v0.0.13
 	github.com/sneat-co/sneat-ext-contracts/media v0.1.2
-	github.com/sneat-co/sneat-go-core v0.91.4
+	github.com/sneat-co/sneat-go-core v0.91.5
 	github.com/strongo/logus v0.4.10
 	github.com/strongo/random v0.0.3
 	github.com/strongo/slice v0.3.17
@@ -27,7 +27,7 @@ require (
 	github.com/crediterra/money v0.4.3 // indirect
 	github.com/mschoch/smat v0.2.0 // indirect
 	github.com/sneat-co/sneat-ext-contracts/contactus v0.12.14-0.20261128103951-7adf1035b7e6 // indirect
-	github.com/strongo/analytics v0.2.14 // indirect
+	github.com/strongo/analytics v0.2.15 // indirect
 	github.com/strongo/decimal v0.1.5 // indirect
 	github.com/strongo/delaying v0.3.1 // indirect
 	golang.org/x/sys v0.51.0 // indirect
