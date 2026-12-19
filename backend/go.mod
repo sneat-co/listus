@@ -7,16 +7,16 @@ toolchain go1.27.5
 require (
 	github.com/dal-go/dalgo v0.105.4
 	github.com/dal-go/record v0.1.6-0.20261201094123-a7001b3b931a
-	github.com/sneat-co/sneat-core-modules v0.142.17
+	github.com/sneat-co/sneat-core-modules v0.142.18
 	github.com/sneat-co/sneat-ext-contracts/calendarius v0.31.0
 	github.com/sneat-co/sneat-ext-contracts/listus v0.0.13
 	github.com/sneat-co/sneat-ext-contracts/media v0.1.2
-	github.com/sneat-co/sneat-go-core v0.91.6
-	github.com/strongo/logus v0.4.10
+	github.com/sneat-co/sneat-go-core v0.91.10
+	github.com/strongo/logus v0.4.11
 	github.com/strongo/random v0.0.3
-	github.com/strongo/slice v0.3.17
+	github.com/strongo/slice v0.3.18
 	github.com/strongo/strongoapp v0.31.77
-	github.com/strongo/validation v0.0.20
+	github.com/strongo/validation v0.0.21
 )
 
 require (
