@@ -12,6 +12,7 @@ import (
 	"github.com/sneat-co/listus/backend/dal4listus"
 	"github.com/sneat-co/listus/backend/dbo4listus"
 	"github.com/sneat-co/listus/backend/dto4listus"
+	"github.com/sneat-co/sneat-core-modules/spaceus/dal4spaceus"
 	"github.com/sneat-co/listus/backend/movius/tmdbclient"
 	"github.com/sneat-co/sneat-ext-contracts/calendarius/calendariusmodels"
 	calendarfacade "github.com/sneat-co/sneat-ext-contracts/calendarius/facade4calendarius"
@@ -365,6 +366,23 @@ func TestHttpPostReorderListItem_500WhenFacadeFails(t *testing.T) {
 	httpPostReorderListItem(w, newPostRequest("/v0/listus/list_items_reorder?"+listQuery, body))
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500; body=%s", w.Code, w.Body.String())
+	}
+}
+
+// A membership refusal from the facade maps to the same status as it does for
+// other list mutations.
+func TestHttpPostReorderListItem_401ForNonMember(t *testing.T) {
+	authAsUser(t)
+	old := reorderListItem
+	t.Cleanup(func() { reorderListItem = old })
+	reorderListItem = func(facade.ContextWithUser, dto4listus.ReorderListItemsRequest) error {
+		return dal4spaceus.ErrNotSpaceMember
+	}
+	body := `{"itemIDs":["a"],"toIndex":0}`
+	w := httptest.NewRecorder()
+	httpPostReorderListItem(w, newPostRequest("/v0/listus/list_items_reorder?"+listQuery, body))
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401; body=%s", w.Code, w.Body.String())
 	}
 }
 
