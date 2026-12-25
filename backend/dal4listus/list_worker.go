@@ -55,7 +55,11 @@ func RunRepeatableListWorker[R any](
 	err = dal4spaceus.RunModuleSpaceWorkerWithUserCtx(ctx, request.SpaceID, const4listus.ExtensionID, new(dbo4listus.ListusSpaceDbo),
 		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, spaceWorkerParams *dal4spaceus.ModuleSpaceWorkerParams[*dbo4listus.ListusSpaceDbo]) (err error) {
 			result = *new(R)
-			// First, because a repeat must not depend on what happened to the list since.
+			// The check before the transaction may be out of date.
+			if err = spaceWorkerParams.AuthorizeSpaceAccess(ctx, tx); err != nil {
+				return err
+			}
+			// Before the list, because a repeat must not depend on what happened to it since.
 			pending, applied, err := receipts4spaceus.Begin(ctx, tx, spaceWorkerParams.SpaceWorkerParams, change)
 			if err != nil {
 				return err

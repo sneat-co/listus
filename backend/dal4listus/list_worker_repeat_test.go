@@ -13,6 +13,7 @@ import (
 	"github.com/sneat-co/listus/backend/const4listus"
 	"github.com/sneat-co/listus/backend/dbo4listus"
 	"github.com/sneat-co/listus/backend/dto4listus"
+	"github.com/sneat-co/sneat-core-modules/spaceus/dbo4spaceus"
 	"github.com/sneat-co/sneat-core-modules/spaceus/dto4spaceus"
 	"github.com/sneat-co/sneat-core-modules/spaceus/receipts4spaceus"
 	"github.com/sneat-co/sneat-go-core/facade"
@@ -102,3 +103,77 @@ func TestRunRepeatableListWorker(t *testing.T) {
 	inTx(func(ctx context.Context, tx dal.ReadwriteTransaction) error { return tx.Delete(ctx, list.Key) })
 	check("repeated, list is gone")
 }
+
+// interferingDB runs a function between the check before a transaction and the
+// transaction. With another attempt it drops the first one after its work.
+type interferingDB struct {
+	dal.DB
+	before         func()
+	anotherAttempt bool
+}
+
+func (db interferingDB) RunReadwriteTransaction(ctx context.Context, f dal.RWTxWorker, o ...dal.TransactionOption) error {
+	db.before()
+	if db.anotherAttempt {
+		if err := db.DB.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+			_ = f(ctx, tx)
+			return errUnreadable
+		}, o...); !errors.Is(err, errUnreadable) {
+			return err
+		}
+	}
+	return db.DB.RunReadwriteTransaction(ctx, f, o...)
+}
+
+func TestRunListWorker_RefusesAMemberWhoWasJustRemoved(t *testing.T) {
+	_, db := seedDB(t)
+	ctx := userCtx(facade.WithSneatDB(context.Background(), interferingDB{DB: db, before: func() {
+		space := dbo4spaceus.NewSpaceEntry(testSpaceID)
+		if err := db.Get(context.Background(), space.Record); err != nil {
+			t.Fatal(err)
+		}
+		space.Data.UserIDs = []string{"user2"}
+		if err := db.RunReadwriteTransaction(context.Background(), func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+			return tx.Set(ctx, space.Record)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}}))
+	for _, listID := range []dbo4listus.ListKey{dbo4listus.DoTasksListID, "do!missing"} { // both get the same answer
+		request := dto4listus.ListRequest{SpaceRequest: dto4spaceus.SpaceRequest{SpaceID: testSpaceID}, ListID: listID}
+		err := RunListWorker(ctx, request, func(facade.ContextWithUser, dal.ReadwriteTransaction, *ListWorkerParams) error {
+			t.Error("the worker ran")
+			return nil
+		})
+		if !errors.Is(err, facade.ErrUnauthorized) {
+			t.Errorf("%s: %v", listID, err)
+		}
+	}
+}
+
+func TestRunRepeatableListWorker_DropsTheResultOfAnEarlierAttempt(t *testing.T) {
+	_, db := seedDB(t)
+	ctx := userCtx(facade.WithSneatDB(context.Background(), interferingDB{DB: db, before: func() {}, anotherAttempt: true}))
+	request := dto4listus.ListRequest{SpaceRequest: dto4spaceus.SpaceRequest{SpaceID: testSpaceID}, ListID: dbo4listus.DoTasksListID}
+	change := receipts4spaceus.Change{ExtID: const4listus.ExtensionID, Tool: "test", RequestID: "123e4567-e89b-12d3-a456-426614174000"}
+	attempts := 0
+	// The second attempt fails before the worker runs.
+	content := contentFunc(func() ([]byte, error) {
+		if attempts++; attempts > 1 {
+			return nil, errUnreadable
+		}
+		return []byte(`"first"`), nil
+	})
+	change.Content = content
+	result, err := RunRepeatableListWorker(ctx, request, change,
+		func(facade.ContextWithUser, dal.ReadwriteTransaction, *ListWorkerParams) (string, []string, error) {
+			return "first attempt", nil, nil
+		}, nil)
+	if attempts != 2 || !errors.Is(err, errUnreadable) || result != "" {
+		t.Errorf("after %d attempts: %q, %v", attempts, result, err)
+	}
+}
+
+type contentFunc func() ([]byte, error)
+
+func (f contentFunc) MarshalJSON() ([]byte, error) { return f() }

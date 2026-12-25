@@ -2,6 +2,7 @@ package facade4listus
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"github.com/dal-go/record"
 	"github.com/sneat-co/listus/backend/dbo4listus"
 	"github.com/sneat-co/listus/backend/dto4listus"
+	"github.com/sneat-co/sneat-core-modules/spaceus/dbo4spaceus"
 	"github.com/sneat-co/sneat-core-modules/spaceus/receipts4spaceus"
 	"github.com/sneat-co/sneat-go-core/facade"
 )
@@ -26,8 +28,10 @@ var errStorage = errors.New("storage is down")
 
 // faultyDB fails to read records whose key ends with a suffix. With conflict it
 // drops the first attempt of a transaction after its work, and calls conflict.
+// It calls before after the check of access that precedes a transaction.
 type faultyDB struct {
 	dal.DB
+	before     func()
 	unreadable string
 	conflict   func()
 }
@@ -39,6 +43,9 @@ func (db *faultyDB) RunReadonlyTransaction(ctx context.Context, f dal.ROTxWorker
 }
 
 func (db *faultyDB) RunReadwriteTransaction(ctx context.Context, f dal.RWTxWorker, o ...dal.TransactionOption) error {
+	if db.before != nil {
+		db.before()
+	}
 	if db.conflict != nil {
 		if err := db.DB.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
 			if err := f(ctx, tx); err != nil {
@@ -147,6 +154,55 @@ func TestRepeatedChanges(t *testing.T) {
 	}
 }
 
+// A client may repeat a request with its requestID in other letters.
+func TestTheRequestIDIsNotContent(t *testing.T) {
+	ctx, _ := newTestDBWithSpace(t, testSpaceID, testUserID)
+	user := userCtx(ctx, testUserID)
+	add, upper := addRequest(withRequestID, "Rest"), strings.ToUpper(requestID)
+	added, _, err := CreateListItems(user, add)
+	if err != nil {
+		t.Fatal(err)
+	}
+	add.RequestID = upper
+	if repeat, _, err := CreateListItems(user, add); err != nil || repeat.AlreadyApplied == nil {
+		t.Errorf("add: %+v, %v", repeat, err)
+	}
+	done := setDoneRequest(added.CreatedItems[0].ID)
+	if _, err = SetListItemsIsDoneOnce(user, done); err != nil {
+		t.Fatal(err)
+	}
+	done.RequestID = upper
+	if repeat, err := SetListItemsIsDoneOnce(user, done); err != nil || repeat.AlreadyApplied == nil {
+		t.Errorf("set done: %+v, %v", repeat, err)
+	}
+}
+
+// A worker may change the request in one attempt. That must not make the next
+// attempt, or the next request, look like another change.
+func TestContentIsEncodedBeforeTheTransaction(t *testing.T) {
+	request := addRequest(receipts4spaceus.WithRequestID{}, "Rest")
+	change := repeatableChange("test", requestID, request)
+	before, err := json.Marshal(change.Content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Items[0].Title = "Changed by a worker"
+	if after, err := json.Marshal(change.Content); err != nil || string(after) != string(before) {
+		t.Errorf("content was %s, now %s, %v", before, after, err)
+	}
+
+	ctx, db := newTestDBWithSpace(t, testSpaceID, testUserID)
+	request = addRequest(withRequestID, "Rest")
+	conflict := func() { request.Items[0].Title = "Changed by a worker" }
+	user := userCtx(facade.WithSneatDB(context.Background(), &faultyDB{DB: db, conflict: conflict}), testUserID)
+	if _, _, err = CreateListItems(user, request); err != nil {
+		t.Fatal(err)
+	}
+	if repeat, _, err := CreateListItems(userCtx(ctx, testUserID), addRequest(withRequestID, "Rest")); err != nil || repeat.AlreadyApplied == nil {
+		t.Errorf("repeated request: %+v, %v", repeat, err)
+	}
+}
+
 func TestContentThatCannotBeEncoded(t *testing.T) {
 	ctx, _ := newTestDBWithSpace(t, testSpaceID, testUserID)
 	request := addRequest(withRequestID, "Rest")
@@ -194,6 +250,30 @@ func TestResultsComeFromTheLastAttempt(t *testing.T) {
 			t.Errorf("changed an item that is gone: %+v", item)
 		}
 	})
+}
+
+func TestAMemberWhoWasJustRemovedCannotDeleteItems(t *testing.T) {
+	ctx, db := newTestDBWithSpace(t, testSpaceID, testUserID)
+	itemID := createItems(t, ctx, dbo4listus.DoTasksListID, "Rest").CreatedItems[0].ID
+	user := userCtx(facade.WithSneatDB(context.Background(), &faultyDB{DB: db, before: func() {
+		space := dbo4spaceus.NewSpaceEntry(testSpaceID)
+		if err := db.Get(ctx, space.Record); err != nil {
+			t.Fatal(err)
+		}
+		space.Data.UserIDs = []string{"user2"}
+		if err := db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+			return tx.Set(ctx, space.Record)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}}), testUserID)
+	deleted, list, err := DeleteListItems(user, setDoneRequest(itemID).ListItemIDsRequest)
+	if !errors.Is(err, facade.ErrUnauthorized) || deleted != nil || list.Data != nil {
+		t.Errorf("deleted %v of %+v, %v", deleted, list.Data, err)
+	}
+	if items := getListData(t, ctx, dbo4listus.DoTasksListID).Items; len(items) != 1 {
+		t.Errorf("the list has %d items", len(items))
+	}
 }
 
 func TestGetListsOfOldSpaces(t *testing.T) {
