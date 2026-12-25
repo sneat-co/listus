@@ -3,6 +3,7 @@ package facade4listus
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/dal-go/dalgo/dal"
 	"github.com/dal-go/record"
@@ -18,7 +19,8 @@ var updateListRecordInTx = func(ctx context.Context, tx dal.ReadwriteTransaction
 	return tx.Update(ctx, key, updates)
 }
 
-// ReorderListItem reorders list items
+// ReorderListItem moves the requested items, keeping their relative order in the
+// list, to request.ToIndex among the remaining items (or to the end).
 func ReorderListItem(ctx facade.ContextWithUser, request dto4listus.ReorderListItemsRequest) (err error) {
 	if err = request.Validate(); err != nil {
 		return
@@ -28,59 +30,36 @@ func ReorderListItem(ctx facade.ContextWithUser, request dto4listus.ReorderListI
 	if uid == "" {
 		return validation.NewErrRequestIsMissingRequiredField("userCtx.ContactID()")
 	}
-	err = facade.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
-		listID := request.ListID
-		list := dal4listus.NewListEntry(request.SpaceID, listID)
+	return dal4listus.RunListWorker(ctx, request.ListRequest,
+		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *dal4listus.ListWorkerParams) (err error) {
+			// Checks Space membership inside the transaction.
+			if err = getListWorkerRecords(params, ctx, tx); err != nil {
+				return
+			}
+			list := params.List
+			// The list worker tolerates a missing standard list; there is nothing to reorder.
+			if !list.Record.Exists() {
+				return fmt.Errorf("failed to get a list for reordering of list items: %w",
+					dal.NewErrNotFoundByKey(list.Record.Key(), record.ErrRecordNotFound))
+			}
+			itemsToMove := make([]*dbo4listus.ListItemBrief, 0, len(list.Data.Items))
+			otherItems := make([]*dbo4listus.ListItemBrief, 0, len(list.Data.Items))
 
-		if err = dal4listus.GetListForUpdate(ctx, tx, list); err != nil {
-			return fmt.Errorf("failed to get a list for reordering of list items: %w", err)
-		}
-		//listUpdates := make([]update.Update, 0, len(request.ItemIDs))
-		itemsToMove := make([]*dbo4listus.ListItemBrief, 0, len(request.ItemIDs))
-		otherItems := make([]*dbo4listus.ListItemBrief, 0, len(list.Data.Items)-len(request.ItemIDs))
-
-		for _, item := range list.Data.Items {
-			isItemToMove := false
-			for _, id := range request.ItemIDs {
-				if item.ID == id {
+			for _, item := range list.Data.Items {
+				if slices.Contains(request.ItemIDs, item.ID) {
 					itemsToMove = append(itemsToMove, item)
-					isItemToMove = true
-					break
+				} else {
+					otherItems = append(otherItems, item)
 				}
 			}
-			if !isItemToMove {
-				otherItems = append(otherItems, item)
+			// toIndex is a position among the items that are not being moved.
+			toIndex := min(request.ToIndex, len(otherItems))
+			list.Data.Items = slices.Concat(otherItems[:toIndex], itemsToMove, otherItems[toIndex:])
+			listUpdates := []update.Update{update.ByFieldName("items", list.Data.Items)}
+			if err = updateListRecordInTx(ctx, tx, list.Record.Key(), listUpdates); err != nil {
+				return fmt.Errorf("failed to update list record: %w", err)
 			}
-		}
-		var toIndex = request.ToIndex
-		if toIndex >= len(list.Data.Items) {
-			toIndex = len(list.Data.Items) - 1
-		} else if len(otherItems) < toIndex {
-			toIndex = len(otherItems) - 1
-		}
-		items := make([]*dbo4listus.ListItemBrief, toIndex, len(list.Data.Items))
-		for i := 0; i < toIndex; i++ {
-			items[i] = otherItems[i]
-		}
-		for i := 0; i < len(itemsToMove); i++ {
-			items = append(items, itemsToMove[0])
-		}
-		for i := toIndex; i < len(otherItems); i++ {
-			items = append(items, otherItems[i])
-		}
-		list.Data.Items = items
-		listUpdates := []update.Update{update.ByFieldName("items", list.Data.Items)}
-		listKey := list.Record.Key()
-		//logus.Debugf("Updating list with listKey=%v, item[1]: %+v; updates[0]: %+v",
-		//	listKey, list.Data.Items[1], listUpdates[0].Value)
-		if err = updateListRecordInTx(ctx, tx, listKey, listUpdates); err != nil {
-			return fmt.Errorf("failed to update list record: %w", err)
-		}
-		//logus.Debugf("Updated list with listKey=%v, field=%s, item[1]: %+v", listKey, listUpdates[0].Field, listUpdates[0].Value)
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	return
+			return nil
+		},
+	)
 }
