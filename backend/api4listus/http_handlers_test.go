@@ -87,6 +87,8 @@ func TestRegisterHttpRoutes(t *testing.T) {
 	}
 	RegisterHttpRoutes(handle)
 	want := []reg{
+		{http.MethodGet, "/v0/listus/lists"},
+		{http.MethodGet, "/v0/listus/list"},
 		{http.MethodPost, "/v0/listus/create_list"},
 		{http.MethodDelete, "/v0/listus/delete_list"},
 		{http.MethodPost, "/v0/listus/list_items_create"},

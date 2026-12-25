@@ -20,6 +20,7 @@ func DeleteListItems(ctx facade.ContextWithUser, request dto4listus.ListItemIDsR
 	}
 	err = dal4listus.RunListWorker(ctx, request.ListRequest,
 		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *dal4listus.ListWorkerParams) (err error) {
+			deletedItems = nil // an earlier attempt of this transaction may have set it
 			list = params.List
 			removeAll := len(request.ItemIDs) == 1 && request.ItemIDs[0] == "*"
 			for _, item := range params.List.Data.Items {

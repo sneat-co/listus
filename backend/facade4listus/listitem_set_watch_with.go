@@ -19,6 +19,7 @@ func SetListItemWatchWith(ctx facade.ContextWithUser, request dto4listus.SetList
 	}
 	err = dal4listus.RunListWorker(ctx, request.ListRequest,
 		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *dal4listus.ListWorkerParams) (err error) {
+			item = nil // an earlier attempt of this transaction may have set it
 			if err = getListWorkerRecords(params, ctx, tx); err != nil {
 				return
 			}
