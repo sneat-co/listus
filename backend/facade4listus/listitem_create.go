@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/dal-go/dalgo/dal"
@@ -12,6 +13,7 @@ import (
 	"github.com/sneat-co/listus/backend/dal4listus"
 	"github.com/sneat-co/listus/backend/dbo4listus"
 	"github.com/sneat-co/listus/backend/dto4listus"
+	"github.com/sneat-co/sneat-core-modules/spaceus/receipts4spaceus"
 	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/sneat-go-core/facade"
 )
@@ -23,15 +25,35 @@ func CreateListItems(ctx facade.ContextWithUser, request dto4listus.CreateListIt
 	if err = request.Validate(); err != nil {
 		return
 	}
-	err = dal4listus.RunListWorker(ctx, request.ListRequest,
-		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *dal4listus.ListWorkerParams) (err error) {
-			response, list, err = createListItemsTxWorker(ctx, tx, request, params)
+	content := request
+	content.RequestID = ""
+	change := repeatableChange("list_items_add", request.RequestID, content)
+	type created struct {
+		response dto4listus.CreateListItemResponse
+		list     dal4listus.ListEntry
+	}
+	result, err := dal4listus.RunRepeatableListWorker(ctx, request.ListRequest, change,
+		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, params *dal4listus.ListWorkerParams) (result created, itemIDs []string, err error) {
+			result.response, result.list, err = createListItemsTxWorker(ctx, tx, request, params)
 			if err != nil {
-				return fmt.Errorf("failed in createListItemsTxWorker: %w", err)
+				err = fmt.Errorf("failed in createListItemsTxWorker: %w", err)
+				return
 			}
-			return err
+			if request.RequestID == "" {
+				result.response.AlreadyOpen = nil // older clients get the answer that they know
+			}
+			for _, item := range result.response.CreatedItems {
+				itemIDs = append(itemIDs, item.ID)
+			}
+			return
+		},
+		func(applied *receipts4spaceus.Applied, list dal4listus.ListEntry) created {
+			return created{list: list, response: dto4listus.CreateListItemResponse{
+				CreatedItems:   itemsByIDs(list.Data.Items, applied.ResultIDs),
+				AlreadyApplied: applied,
+			}}
 		})
-	return
+	return result.response, result.list, repeatableError(request.RequestID, err)
 }
 
 var (
@@ -105,6 +127,10 @@ func createListItemsTxWorker(
 		params.SpaceModuleEntry.Data.Lists[string(request.ListID)] = listBrief
 	}
 
+	openBefore := make(map[string]bool, len(list.Data.Items))
+	for _, item := range list.Data.Items {
+		openBefore[item.ID] = !item.IsDone()
+	}
 	for i, item := range request.Items {
 		var id string
 		if id, err = generateRandomListItemID(list.Data.Items, item.ID); err != nil {
@@ -125,6 +151,9 @@ func createListItemsTxWorker(
 		listItem.CreatedBy = params.UserID()
 		listItem = list.Data.AddListItem(listItem)
 		response.CreatedItems = append(response.CreatedItems, listItem)
+		if openBefore[listItem.ID] && !slices.Contains(response.AlreadyOpen, listItem.ID) {
+			response.AlreadyOpen = append(response.AlreadyOpen, listItem.ID)
+		}
 	}
 	list.Data.Count = len(list.Data.Items)
 	listBrief.ItemsCount = len(list.Data.Items)

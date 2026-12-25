@@ -14,6 +14,7 @@ import (
 	"github.com/sneat-co/listus/backend/dbo4listus"
 	"github.com/sneat-co/listus/backend/dto4listus"
 	"github.com/sneat-co/sneat-core-modules/linkage/dbo4linkage"
+	"github.com/sneat-co/sneat-core-modules/spaceus/dal4spaceus"
 	"github.com/sneat-co/sneat-core-modules/spaceus/dbo4spaceus"
 	"github.com/sneat-co/sneat-ext-contracts/calendarius/calendariusmodels"
 	calendarfacade "github.com/sneat-co/sneat-ext-contracts/calendarius/facade4calendarius"
@@ -40,11 +41,12 @@ func SaveListItemDateTask(
 	err = db.RunReadwriteTransaction(ctx, func(txCtx context.Context, tx dal.ReadwriteTransaction) error {
 		space := dbo4spaceus.NewSpaceEntry(request.SpaceID)
 		list := dal4listus.NewListEntry(request.SpaceID, dbo4listus.ListKey(request.ListID))
-		if err := tx.Get(txCtx, space.Record); err != nil {
+		if err := tx.Get(txCtx, space.Record); err != nil && !record.IsNotFound(err) {
 			return err
 		}
+		// A missing Space has no members, so it gets the same answer.
 		if !space.Data.HasUserID(ctx.User().GetUserID()) {
-			return errors.New("actor is not a current Space member")
+			return dal4spaceus.ErrNotSpaceMember
 		}
 		if err := tx.Get(txCtx, list.Record); err != nil {
 			return err

@@ -13,6 +13,8 @@ type Dependencies struct {
 
 // RegisterHttpRoutes registers listus routes
 func RegisterHttpRoutes(handle extension.HTTPHandleFunc, dependencies ...Dependencies) {
+	handle(http.MethodGet, "/v0/listus/lists", httpGetLists)
+	handle(http.MethodGet, "/v0/listus/list", httpGetList)
 	handle(http.MethodPost, "/v0/listus/create_list", httpPostCreateList)
 	handle(http.MethodDelete, "/v0/listus/delete_list", httpDeleteList)
 	handle(http.MethodPost, "/v0/listus/list_items_create", httpPostCreateListItems)

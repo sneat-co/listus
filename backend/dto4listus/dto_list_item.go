@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/sneat-co/listus/backend/dbo4listus"
+	"github.com/sneat-co/sneat-core-modules/spaceus/receipts4spaceus"
 	"github.com/sneat-co/sneat-go-core/validate"
 	"github.com/strongo/validation"
 )
@@ -12,6 +13,7 @@ import (
 // CreateListItemsRequest DTO
 type CreateListItemsRequest struct {
 	ListRequest
+	receipts4spaceus.WithRequestID
 	Items []CreateListItemRequest `json:"items"`
 }
 
@@ -24,6 +26,24 @@ func (v CreateListItemsRequest) Validate() error {
 		if err := item.Validate(); err != nil {
 			return validation.NewErrBadRequestFieldValue(fmt.Sprintf("items[%d]", i), err.Error())
 		}
+	}
+	return validateRepeatable(v.WithRequestID, v.ListRequest, "items", len(v.Items))
+}
+
+// validateRepeatable checks what is only required of a request with a requestID.
+// Older clients may leave these out, and get the same answer as before.
+func validateRepeatable(id receipts4spaceus.WithRequestID, list ListRequest, field string, count int) error {
+	if id.RequestID == "" {
+		return nil
+	}
+	if err := id.ValidateRequestID(); err != nil {
+		return err
+	}
+	if err := list.ListID.Validate(); err != nil {
+		return validation.NewErrBadRequestFieldValue("listID", err.Error())
+	}
+	if count == 0 {
+		return validation.NewErrRequestIsMissingRequiredField(field)
 	}
 	return nil
 }
@@ -57,6 +77,12 @@ func (v CreateListItemRequest) Validate() error {
 // CreateListItemResponse DTO
 type CreateListItemResponse struct {
 	CreatedItems []*dbo4listus.ListItemBrief `json:"items"`
+	// AlreadyOpen are the IDs of those items that were open on the list before.
+	// Only a request with a requestID gets it.
+	AlreadyOpen []string `json:"alreadyOpen,omitempty"`
+	// AlreadyApplied is set if this request was applied before. The items are
+	// then those of the first answer that are still on the list, as they are now.
+	AlreadyApplied *receipts4spaceus.Applied `json:"alreadyApplied,omitempty"`
 }
 
 // ListItemIDsRequest DTO
@@ -102,6 +128,7 @@ func (v ReorderListItemsRequest) Validate() error {
 // ListItemsSetIsDoneRequest DTO
 type ListItemsSetIsDoneRequest struct {
 	ListItemIDsRequest
+	receipts4spaceus.WithRequestID
 	IsDone bool `json:"isDone"`
 }
 
@@ -110,5 +137,5 @@ func (v ListItemsSetIsDoneRequest) Validate() error {
 	if err := v.ListItemIDsRequest.Validate(); err != nil {
 		return err
 	}
-	return nil
+	return validateRepeatable(v.WithRequestID, v.ListRequest, "itemIDs", len(v.ItemIDs))
 }
