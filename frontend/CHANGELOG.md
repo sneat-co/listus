@@ -1,3 +1,32 @@
+## 0.1.47 (2026-12-25)
+
+### 🚀 Features
+
+- **backend:** own the Listus conversation catalog ([8977f23](https://github.com/sneat-co/listus/commit/8977f23))
+- **backend:** own the Listus conversation catalog ([#205](https://github.com/sneat-co/listus/pull/205))
+- **backend:** read lists, and changes that are safe to repeat ([591b4c2](https://github.com/sneat-co/listus/commit/591b4c2))
+- **backend:** list API for assistants, with access checked in every transaction ([#207](https://github.com/sneat-co/listus/pull/207))
+
+### 🩹 Fixes
+
+- **backend:** check access to a list again in the transaction ([3a266d3](https://github.com/sneat-co/listus/commit/3a266d3))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.142.26 ([1bd7367](https://github.com/sneat-co/listus/commit/1bd7367))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.142.26 ([#201](https://github.com/sneat-co/listus/pull/201))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.142.27 ([e904000](https://github.com/sneat-co/listus/commit/e904000))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.142.27 ([#202](https://github.com/sneat-co/listus/pull/202))
+- **deps:** update sneat-co dependencies ([145972a](https://github.com/sneat-co/listus/commit/145972a))
+- **deps:** update sneat-co dependencies ([#203](https://github.com/sneat-co/listus/pull/203))
+- **deps:** update sneat-co dependencies ([9c9a522](https://github.com/sneat-co/listus/commit/9c9a522))
+- **deps:** update sneat-co dependencies ([#206](https://github.com/sneat-co/listus/pull/206))
+- **deps:** update sneat-co dependencies ([9403b11](https://github.com/sneat-co/listus/commit/9403b11))
+- **deps:** update sneat-co dependencies ([#208](https://github.com/sneat-co/listus/pull/208))
+- **listus:** check Space membership and keep all items on reorder ([28bc7b8](https://github.com/sneat-co/listus/commit/28bc7b8))
+- **listus:** check Space membership and keep all items on reorder ([#204](https://github.com/sneat-co/listus/pull/204))
+
+### ❤️ Thank You
+
+- Alexander Trakhimenok @trakhimenok
+
 ## 0.1.46 (2026-12-21)
 
 ### 🚀 Features
