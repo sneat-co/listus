@@ -11,7 +11,7 @@ require (
 	github.com/sneat-co/sneat-ext-contracts/calendarius v0.31.1
 	github.com/sneat-co/sneat-ext-contracts/listus v0.0.13
 	github.com/sneat-co/sneat-ext-contracts/media v0.1.2
-	github.com/sneat-co/sneat-go-core v0.93.2
+	github.com/sneat-co/sneat-go-core v0.93.3
 	github.com/sneat-co/sneat-go-core/convo v0.1.0
 	github.com/sneat-co/sneat-go-core/convospec v0.1.3
 	github.com/strongo/logus v0.4.11
