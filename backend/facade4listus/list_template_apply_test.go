@@ -135,6 +135,7 @@ func TestShoppingTemplateKeepsPriceWithItsOriginalItem(t *testing.T) {
 	entry := dal4listus.NewListEntry(testSpaceID, destination)
 	*entry.Data = *list
 	entry.Data.Items[0].Title = strings.Repeat("B", 512<<10)
+	entry.Data.Items[0].ShoppingPrice = price
 	if err := db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
 		return tx.Set(ctx, entry.Record)
 	}); err != nil {

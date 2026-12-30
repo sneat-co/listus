@@ -73,7 +73,7 @@ func ApplyListTemplate(ctx facade.ContextWithUser, request dto4listus.ApplyListT
 		if getErr := tx.Get(ctx, source.Record); getErr != nil {
 			return fmt.Errorf("source template list: %w", getErr)
 		}
-		before, err := shoppingListSize(params.List.Data)
+		before, err := pricedShoppingListSize(params.List.Data)
 		if err != nil {
 			return err
 		}

@@ -181,7 +181,7 @@ export function parseShoppingPrice(
 ): ShoppingPrice | undefined {
   const currency = code.trim().toUpperCase();
   const places = shoppingCurrencyExponent(currency);
-  if (places === undefined) {
+  if (places === undefined || hasAmbiguousShoppingPriceComma(amount)) {
     return undefined;
   }
   const parts = /^(\d+)(?:[.,](\d+))?$/.exec(amount.trim());
@@ -192,6 +192,11 @@ export function parseShoppingPrice(
   return Number.isSafeInteger(minor)
     ? { currency, regularUnitPriceMinor: minor }
     : undefined;
+}
+
+/** A decimal comma and a thousands separator look the same in this form. */
+export function hasAmbiguousShoppingPriceComma(amount: string): boolean {
+  return /^\d+,\d{3}$/.test(amount.trim());
 }
 
 export interface ShoppingPriceEditRequest extends ShoppingListKey {

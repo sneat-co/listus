@@ -16,6 +16,16 @@ const item = (
 ): ShoppingEstimateItem => ({ currency, regularUnitPriceMinor, quantity });
 
 describe('shopping price estimate', () => {
+  it('rejects ambiguous grouping and keeps explicit decimal prices', () => {
+    expect(parseShoppingPrice('25,000', 'IQD')).toBeUndefined();
+    expect(parseShoppingPrice('1,234', 'KWD')).toBeUndefined();
+    expect(parseShoppingPrice('1,234', 'CLF')).toBeUndefined();
+    expect(parseShoppingPrice('25 000', 'IQD')).toBeUndefined();
+    expect(parseShoppingPrice('25,000.00', 'USD')).toBeUndefined();
+    expect(parseShoppingPrice('25000', 'IQD')?.regularUnitPriceMinor).toBe(25_000_000);
+    expect(parseShoppingPrice('25.000', 'IQD')?.regularUnitPriceMinor).toBe(25_000);
+    expect(parseShoppingPrice('2,25', 'EUR')?.regularUnitPriceMinor).toBe(225);
+  });
   it('uses the pinned ISO exponents even when Intl reports a different scale', () => {
     const resolved = new Intl.NumberFormat().resolvedOptions();
     const spy = vi

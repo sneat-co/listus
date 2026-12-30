@@ -114,7 +114,7 @@ func createListItemsTxWorker(
 			}
 		}
 	}
-	before, err := shoppingListSize(list.Data)
+	before, err := pricedShoppingListSize(list.Data)
 	if err != nil {
 		return response, list, err
 	}
@@ -190,9 +190,6 @@ func createListItemsTxWorker(
 			return
 		}
 	} else {
-		if err = checkShoppingListGrowth(before, list.Data); err != nil {
-			return
-		}
 		if err = txInsertInCreateListItems(ctx, tx, list.Record); err != nil {
 			err = fmt.Errorf("failed to insert list record: %w", err)
 			return

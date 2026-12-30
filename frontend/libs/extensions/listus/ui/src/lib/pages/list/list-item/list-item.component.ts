@@ -129,7 +129,14 @@ export class ListItemComponent {
   private readonly priceDraft = signal<PriceDraft | undefined>(undefined);
   private readonly priceInput = viewChild<ElementRef<HTMLInputElement>>('priceInput');
   private readonly currencyInput = viewChild<ElementRef<HTMLInputElement>>('currencyInput');
+  private readonly priceClose = viewChild<ElementRef<HTMLButtonElement>>('priceClose');
   private readonly priceToggle = viewChild<ElementRef<HTMLButtonElement>>('priceToggle');
+  private readonly photoToggle = viewChild<ElementRef<HTMLButtonElement>>('photoToggle');
+  private readonly photoClose = viewChild<ElementRef<HTMLButtonElement>>('photoClose');
+  private readonly itemActionsToggle = viewChild<ElementRef<HTMLButtonElement>>('itemActionsToggle');
+  private readonly itemActionsMenu = viewChild<ElementRef<HTMLElement>>('itemActionsMenu');
+  private readonly itemActionsTarget = signal<IMediaTarget | undefined>(undefined);
+  private readonly photoEditorTarget = signal<IMediaTarget | undefined>(undefined);
   private failedPriceRequest?: ShoppingPriceEditRequest;
   protected readonly priceAmount = signal('');
   protected readonly priceCurrency = signal('');
@@ -208,6 +215,8 @@ export class ListItemComponent {
       parentID: canonicalListID(list),
     };
   });
+  protected readonly $editingPhoto = computed(() => this.currentEditorTarget(this.photoEditorTarget()));
+  protected readonly $editingItemActions = computed(() => this.currentEditorTarget(this.itemActionsTarget()));
 
   private readonly observeDateTask = effect((onCleanup) => {
     const list = this.$list();
@@ -290,7 +299,7 @@ export class ListItemComponent {
       return;
     }
     this.priceDraft.set(undefined);
-    afterNextRender(() => this.priceToggle()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => (this.priceToggle() ?? this.itemActionsToggle())?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected savePrice(event: Event, remove = false): void {
@@ -304,7 +313,11 @@ export class ListItemComponent {
     if (!price) {
       const validCurrency = service.shoppingPrices.parseShoppingPrice('0', this.priceCurrency());
       this.invalidPriceField.set(validCurrency ? 'amount' : 'currency');
-      this.priceError.set(validCurrency ? 'Enter a price with the decimal places used by this currency.' : 'Enter a valid three-letter currency code.');
+      this.priceError.set(!validCurrency
+        ? 'Enter a valid three-letter currency code.'
+        : service.shoppingPrices.hasAmbiguousShoppingPriceComma?.(this.priceAmount())
+          ? 'Use a dot for decimals, such as 25.000. Enter thousands without separators, such as 25000.'
+          : 'Enter a price with the decimal places used by this currency. Leave out thousands separators.');
       (validCurrency ? this.priceInput() : this.currencyInput())?.nativeElement.focus();
       return;
     }
@@ -347,9 +360,14 @@ export class ListItemComponent {
           this.priceError.set('Close the editor and check the item before trying again.');
         } else {
           this.priceError.set(status === 400
-            ? 'Use a valid currency code and enter the price to its usual decimal places.'
-            : 'Could not save the price. Try again.');
+            ? 'Check the amount and its currency, then save again.'
+            : 'Could not save the price. Check your connection and try again.');
         }
+        afterNextRender(() => {
+          if (this.priceDraft() === draft && this.$editingPrice()) {
+            (this.priceBlocked() ? this.priceClose() : this.priceInput())?.nativeElement.focus();
+          }
+        }, { injector: this.injector });
       },
     });
   }
@@ -420,6 +438,47 @@ export class ListItemComponent {
     if (!mediaID) {
       this.$photoPresentation.set('thumbnail');
     }
+  }
+
+  protected openPhotoEditor(): void {
+    if (this.$editingPhoto()) {
+      this.closePhotoEditor();
+      return;
+    }
+    this.photoEditorTarget.set(this.$photoTarget());
+    afterNextRender(() => this.photoClose()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+
+  protected closePhotoEditor(): void {
+    this.photoEditorTarget.set(undefined);
+    afterNextRender(() => (this.photoToggle() ?? this.itemActionsToggle())?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected toggleItemActions(): void {
+    if (this.$editingItemActions()) {
+      this.closeItemActions();
+      return;
+    }
+    this.itemActionsTarget.set(this.$photoTarget());
+    afterNextRender(() => this.itemActionsMenu()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected closeItemActions(): void {
+    this.itemActionsTarget.set(undefined);
+    afterNextRender(() => this.itemActionsToggle()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected editPriceFromActions(): void {
+    this.itemActionsTarget.set(undefined);
+    this.openPriceEditor();
+  }
+
+  private currentEditorTarget(active: IMediaTarget | undefined): IMediaTarget | undefined {
+    const current = this.$photoTarget();
+    return active && current && !this.$listItem().sourceManagement &&
+      active.spaceID === current.spaceID && active.parentID === current.parentID && active.id === current.id
+      ? current : undefined;
   }
 
   protected togglePhotoPreview(event: Event): void {

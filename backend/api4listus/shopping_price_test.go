@@ -52,6 +52,10 @@ func TestFullShoppingListGetsDistinctHTTPStatus(t *testing.T) {
 	api.add("ann", price, http.StatusRequestEntityTooLarge)
 	api.add("ann", strings.Replace(price, `"quantity":0`, `"quantity":2`, 1), http.StatusConflict)
 	api.add("outsider", price, http.StatusUnauthorized)
+	item.ShoppingPrice = dbo4listus.ShoppingPrice{Currency: "SLE", RegularUnitPriceMinor: new(int64(225))}
+	api.change(dbo4listus.BuyGroceriesListID, func(list *dbo4listus.ListDbo) {
+		list.Items = []*dbo4listus.ListItemBrief{item}
+	})
 	api.change("buy!template", func(list *dbo4listus.ListDbo) {
 		list.Items = []*dbo4listus.ListItemBrief{storedItem("milk", "Milk")}
 	})

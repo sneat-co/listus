@@ -41,6 +41,7 @@ func TestShoppingMutationsDoNotGrowUnmeasurableList(t *testing.T) {
 	t.Cleanup(func() { getListWorkerRecords, getApplyListRecords = oldCreateLoader, oldTemplateLoader })
 	invalidateLoadedList := func(params *dal4listus.ListWorkerParams, _ facade.ContextWithUser, _ dal.ReadwriteTransaction) error {
 		params.List.Data.RecentItems = invalidRecent
+		params.List.Data.Items[0].ShoppingPrice = dbo4listus.ShoppingPrice{Currency: "EUR", RegularUnitPriceMinor: new(int64(225))}
 		return nil
 	}
 	getListWorkerRecords, getApplyListRecords = invalidateLoadedList, invalidateLoadedList
@@ -65,19 +66,80 @@ func TestShoppingMutationsDoNotGrowUnmeasurableList(t *testing.T) {
 	if _, err := ApplyListTemplate(user, apply); err == nil || !strings.Contains(err.Error(), "check its size") {
 		t.Fatalf("template accepted an unmeasurable document: %v", err)
 	}
-	if recent := boundRecentShoppingItems(invalidRecent); len(recent) != 0 {
-		t.Fatalf("recent list retained an invalid item: %+v", recent)
+}
+
+func TestLargeUnpricedShoppingListPreservesAddsTemplatesAndRecents(t *testing.T) {
+	ctx, db := newTestDBWithSpace(t, testSpaceID, testUserID)
+	user := userCtx(ctx, testUserID)
+	const destination = dbo4listus.BuyGroceriesListID
+	bigTitle := strings.Repeat("B", 512<<10)
+	request := dto4listus.CreateListItemsRequest{
+		ListRequest: listRequest(testSpaceID, destination),
+		Items:       []dto4listus.CreateListItemRequest{{ID: "big", ListItemBase: dbo4listus.ListItemBase{Title: bigTitle}}},
+	}
+	if _, _, err := CreateListItems(user, request); err != nil {
+		t.Fatalf("large unpriced shopping list insert: %v", err)
+	}
+	createItems(t, ctx, destination, "Bread")
+	template, err := CreateList(user, dto4listus.CreateListRequest{SpaceRequest: spaceRequest(testSpaceID), Type: "buy", Title: "Template"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	createItems(t, ctx, template.ID, "Tea")
+	apply := dto4listus.ApplyListTemplateRequest{SpaceID: testSpaceID, SourceListID: dbo4listus.ListKey(template.ID), DestinationListID: destination, RequestID: "legacy-template"}
+	if _, err := ApplyListTemplate(user, apply); err != nil {
+		t.Fatalf("apply template on an unpriced list: %v", err)
+	}
+	list := dal4listus.NewListEntry(testSpaceID, destination)
+	if err := db.Get(ctx, list.Record); err != nil {
+		t.Fatal(err)
+	}
+	// An existing recent item beyond the old test-only cap must remain stored.
+	recent := &dbo4listus.ListItemBrief{ID: "old", ListItemBase: dbo4listus.ListItemBase{Title: strings.Repeat("R", 20<<10)}, CreatedFields: list.Data.Items[0].CreatedFields}
+	list.Data.RecentItems = []*dbo4listus.ListItemBrief{recent}
+	if err := db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error { return tx.Set(ctx, list.Record) }); err != nil {
+		t.Fatal(err)
+	}
+	_, updated, err := DeleteListItems(user, dto4listus.ListItemIDsRequest{ListRequest: request.ListRequest, ItemIDs: []string{"big"}})
+	if err != nil || len(updated.Data.RecentItems) != 2 || updated.Data.RecentItems[0].Title != bigTitle || updated.Data.RecentItems[1].Title != recent.Title {
+		t.Fatalf("unpriced deletion did not preserve recent history: %v", err)
 	}
 }
 
-func TestNewShoppingListValidatesSizeBeforeInsert(t *testing.T) {
-	ctx, _ := newTestDBWithSpace(t, testSpaceID, testUserID)
-	request := dto4listus.CreateListItemsRequest{
-		ListRequest: listRequest(testSpaceID, dbo4listus.BuyGroceriesListID),
-		Items:       []dto4listus.CreateListItemRequest{{ID: "big", ListItemBase: dbo4listus.ListItemBase{Title: strings.Repeat("B", 512<<10)}}},
+func TestDeletingAPricedItemJustBelowCapacityMakesRoom(t *testing.T) {
+	ctx, db := newTestDBWithSpace(t, testSpaceID, testUserID)
+	user := userCtx(ctx, testUserID)
+	const destination = dbo4listus.BuyGroceriesListID
+	createItems(t, ctx, destination, "A", "Priced large grocery pack", "Tea")
+	list := dal4listus.NewListEntry(testSpaceID, destination)
+	if err := db.Get(ctx, list.Record); err != nil {
+		t.Fatal(err)
 	}
-	if _, _, err := CreateListItems(userCtx(ctx, testUserID), request); !errors.Is(err, ErrShoppingListCapacity) {
-		t.Fatalf("oversized shopping list insert: %v", err)
+	price := dbo4listus.ShoppingPrice{Currency: "EUR", RegularUnitPriceMinor: new(int64(225))}
+	removed := list.Data.Items[1]
+	removed.ShoppingPrice = price
+	list.Data.Items[2].ShoppingPrice = price // The basket is still priced after removal.
+	recent := withoutShoppingPrice(removed)
+	recent.ID, recent.Title = "old", "Previously deleted"
+	list.Data.RecentItems = []*dbo4listus.ListItemBrief{recent}
+	before, err := shoppingListSize(list.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list.Data.Items[0].Title += strings.Repeat("A", shoppingListJSONBudget-before-20)
+	if err := db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error { return tx.Set(ctx, list.Record) }); err != nil {
+		t.Fatal(err)
+	}
+	add := dto4listus.CreateListItemsRequest{ListRequest: listRequest(testSpaceID, destination), Items: []dto4listus.CreateListItemRequest{{ID: "bread", ListItemBase: dbo4listus.ListItemBase{Title: "Bread"}}}}
+	if _, _, err := CreateListItems(user, add); !errors.Is(err, ErrShoppingListCapacity) {
+		t.Fatalf("initial add: %v", err)
+	}
+	_, updated, err := DeleteListItems(user, dto4listus.ListItemIDsRequest{ListRequest: add.ListRequest, ItemIDs: []string{removed.ID}})
+	if err != nil || len(updated.Data.RecentItems) != 1 || updated.Data.RecentItems[0].ID != recent.ID {
+		t.Fatalf("deletion must free space and keep existing history: %v", err)
+	}
+	if _, _, err := CreateListItems(user, add); err != nil {
+		t.Fatalf("add after freeing capacity: %v", err)
 	}
 }
 
@@ -161,6 +223,8 @@ func TestSaveShoppingPrice(t *testing.T) {
 	list.Data.Items[0].Title = strings.Repeat("B", 512<<10)
 	store()
 	save(ErrShoppingListCapacity)
+	list.Data.Items[0].ShoppingPrice = *request.PriceEdit.Price
+	store()
 	add := dto4listus.CreateListItemsRequest{
 		ListRequest: request.ListRequest,
 		Items:       []dto4listus.CreateListItemRequest{{ID: "bread", ListItemBase: dbo4listus.ListItemBase{Title: "Bread"}}},
@@ -186,12 +250,4 @@ func TestSaveShoppingPrice(t *testing.T) {
 	request.PriceEdit.Expected.ShoppingPrice = *request.PriceEdit.Price
 	request.PriceEdit.Price = &dbo4listus.ShoppingPrice{}
 	save(nil)
-	_, deleted, err := DeleteListItems(user, dto4listus.ListItemIDsRequest{ListRequest: request.ListRequest, ItemIDs: []string{added.ID}})
-	if err != nil || len(deleted.Data.RecentItems) != 0 {
-		t.Fatalf("full list delete retained the large item: %+v, %v", deleted.Data.RecentItems, err)
-	}
-	add.Items[0].Title, add.Items[0].Emoji = "Bread", ""
-	if _, _, err := CreateListItems(user, add); err != nil {
-		t.Fatalf("add after freeing capacity: %v", err)
-	}
 }

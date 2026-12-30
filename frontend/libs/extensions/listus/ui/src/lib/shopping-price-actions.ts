@@ -56,6 +56,7 @@ export interface ShoppingPriceActions {
       | undefined;
     estimateShoppingLine(item: ShoppingItemSnapshot): CurrencyTotal | undefined;
     formatShoppingMoney(total: CurrencyTotal): string;
+    hasAmbiguousShoppingPriceComma?(amount: string): boolean;
     parseShoppingPrice(
       amount: string,
       currency: string,

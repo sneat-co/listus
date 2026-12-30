@@ -28,8 +28,6 @@
       <span [class.done]="$doneFilter() !== 'completed' && $isDone()">
         @if (listItem.emoji) {
           {{ listItem.emoji }}
-        } @else {
-          &nbsp;&nbsp;&nbsp;&nbsp;
         }
         {{ listItem.title }}
         @if ($isShoppingItem() && $shoppingQuantity()) {
@@ -42,7 +40,7 @@
           </ion-text>
         }
       </span>
-      @if ($canEditPrice()) {
+      @if ($canEditPrice() && $hasShoppingPrice()) {
         <button
           #priceToggle
           type="button"
@@ -89,17 +87,38 @@
           />
         </ion-button>
       }
-      @if (!listItem.sourceManagement) {
-        <sneat-media-editor
-          [target]="photoTarget"
-          role="photo"
-          [mediaID]="listItem.photo?.mediaID"
-          (changed)="onPhotoChanged($event)"
-        />
-      }
     }
 
     <ion-buttons slot="end">
+      @if ($photoTarget() && !listItem.sourceManagement) {
+        @if ($isShoppingItem()) {
+          <button
+            #itemActionsToggle
+            type="button"
+            class="item-action-icon"
+            [attr.aria-label]="'Actions for ' + listItem.title"
+            title="Item actions"
+            [attr.aria-expanded]="!!$editingItemActions()"
+            [disabled]="$isSettingIsDone() || priceSaving()"
+            (click)="$event.stopPropagation(); toggleItemActions()"
+          >
+            <ion-icon name="ellipsis-horizontal" aria-hidden="true" />
+          </button>
+        } @else {
+          <button
+            #photoToggle
+            type="button"
+            class="item-action-icon photo-editor-toggle"
+            [attr.aria-label]="(listItem.photo ? 'Edit photo for ' : 'Add photo for ') + listItem.title"
+            [attr.title]="listItem.photo ? 'Edit photo' : 'Add photo'"
+            [attr.aria-expanded]="!!$editingPhoto()"
+            [disabled]="$isSettingIsDone()"
+            (click)="$event.stopPropagation(); openPhotoEditor()"
+          >
+            <ion-icon name="camera-outline" aria-hidden="true" />
+          </button>
+        }
+      }
       @if (listItem.sourceManagement) {
         <ion-button
           aria-label="Open source for {{ listItem.title }}"
@@ -141,11 +160,11 @@
         }
       }
       <!--					<ion-button *ngIf="listType === 'to-cook'" (click)="openCopyListItemDialog(listItem, $event)">🛒</ion-button>-->
-      @if ($isReorderMode()) {
+      @if (!$isShoppingItem() && $isReorderMode()) {
         <ion-button (click)="deleteFromList(listItem)" color="medium">
           <ion-icon name="close-outline" />
         </ion-button>
-      } @else {
+      } @else if (!$isShoppingItem()) {
         <ion-button
           aria-label="Remove {{ listItem.title }}"
           class="list-item-remove-button"
@@ -166,7 +185,9 @@
       <ion-spinner color="medium" />
     }
 
-    <ion-reorder slot="end"></ion-reorder>
+    @if ($isReorderMode()) {
+      <ion-reorder slot="end" [attr.aria-label]="'Reorder ' + listItem.title" />
+    }
   </ion-item>
   <ion-item-options side="start" (ionSwipe)="setIsDone(false, ionSliding)">
     @if ($isDone()) {
@@ -203,6 +224,41 @@
     </ion-item-option>
   </ion-item-options>
 </ion-item-sliding>
+
+@if ($editingItemActions(); as photoTarget) {
+  <div #itemActionsMenu class="item-actions-menu" role="group" tabindex="-1" [attr.aria-label]="'Actions for ' + listItem.title" (keydown.escape)="closeItemActions()">
+    <div role="group" aria-label="Photo actions">
+      <sneat-media-editor
+        [target]="photoTarget"
+        role="photo"
+        [mediaID]="listItem.photo?.mediaID"
+        (changed)="onPhotoChanged($event)"
+      />
+    </div>
+    @if ($canEditPrice()) {
+      <button type="button" class="row-editor-close" (click)="editPriceFromActions()">
+        {{ $hasShoppingPrice() ? 'Edit price' : 'Set price' }}
+      </button>
+    }
+    @if (!listItem.dateTask) {
+      <button type="button" class="row-editor-close item-action-remove" [attr.aria-label]="'Remove item ' + listItem.title" (click)="closeItemActions(); confirmDeleteFromList(listItem, $event)">
+        Remove
+      </button>
+    }
+  </div>
+}
+
+@if ($editingPhoto(); as photoTarget) {
+  <div class="row-photo-editor" role="group" [attr.aria-label]="'Photo for ' + listItem.title">
+    <sneat-media-editor
+      [target]="photoTarget"
+      role="photo"
+      [mediaID]="listItem.photo?.mediaID"
+      (changed)="onPhotoChanged($event)"
+    />
+    <button #photoClose type="button" class="row-editor-close" (click)="closePhotoEditor()">Close photo editor</button>
+  </div>
+}
 
 @if ($editingPrice()) {
   <form class="price-editor" (submit)="savePrice($event)">
@@ -246,9 +302,9 @@
         <ion-button type="button" fill="clear" color="medium" size="small"
           [disabled]="priceSaving() || priceBlocked()" (click)="savePrice($event, true)">Remove price</ion-button>
       }
-      <ion-button type="button" fill="clear" size="small" [disabled]="priceSaving()" (click)="closePriceEditor()">
+      <button #priceClose type="button" class="row-editor-close" [disabled]="priceSaving()" (click)="closePriceEditor()">
         {{ priceBlocked() ? 'Close' : 'Cancel' }}
-      </ion-button>
+      </button>
       <button type="submit" class="price-save" [disabled]="priceSaving() || priceBlocked()" (click)="savePrice($event)">
         @if (priceSaving()) { <ion-spinner name="lines-small" aria-hidden="true" /> Saving… } @else { Save price }
       </button>

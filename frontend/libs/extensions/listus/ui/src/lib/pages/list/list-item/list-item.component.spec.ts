@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ToastController } from '@ionic/angular';
@@ -16,6 +16,7 @@ import {
 } from '@sneat/extension-calendarius-contract';
 import { of, Subject, throwError } from 'rxjs';
 import { ListusComponentBaseParams } from '../../../listus-component-base-params';
+import type { ShoppingPrice } from '../../../shopping-price-actions';
 import { ListDialogsService } from '../../dialogs/ListDialogs.service';
 import { ListItemComponent } from './list-item.component';
 
@@ -30,6 +31,7 @@ addIcons({
   checkmark: ionicons.checkmark,
   trash: ionicons.trash,
   'camera-outline': ionicons.cameraOutline,
+  'ellipsis-horizontal': ionicons.ellipsisHorizontal,
 });
 
 describe('ListItemComponent linked task authority', () => {
@@ -43,7 +45,10 @@ describe('ListItemComponent linked task authority', () => {
       estimateShoppingLine: vi.fn(),
       formatShoppingMoney: vi.fn(),
       shoppingPriceInput: vi.fn(() => '2.25'),
-      parseShoppingPrice: vi.fn(() => ({ currency: 'EUR', regularUnitPriceMinor: 225 })),
+      hasAmbiguousShoppingPriceComma: vi.fn(),
+      parseShoppingPrice: vi.fn<(amount: string, currency: string) => ShoppingPrice | undefined>(
+        () => ({ currency: 'EUR', regularUnitPriceMinor: 225 }),
+      ),
     },
   };
   const sourceNavigator: IListItemSourceActionNavigator = {
@@ -119,6 +124,20 @@ describe('ListItemComponent linked task authority', () => {
     };
   }
 
+  function openPrice(fixture: ComponentFixture<ListItemComponent>): void {
+    const root = fixture.nativeElement as HTMLElement;
+    const toggle = root.querySelector<HTMLButtonElement>('.price-toggle');
+    if (toggle) {
+      toggle.click();
+    } else {
+      root.querySelector<HTMLButtonElement>('.item-action-icon')?.click();
+      fixture.detectChanges();
+      [...root.querySelectorAll<HTMLButtonElement>('.item-actions-menu button')]
+        .find((button) => button.textContent.trim() === 'Set price')?.click();
+    }
+    fixture.detectChanges();
+  }
+
   beforeEach(() => {
     vi.clearAllMocks();
     listService.setListItemsIsCompleted.mockReturnValue(of(undefined));
@@ -143,9 +162,7 @@ describe('ListItemComponent linked task authority', () => {
   it('edits the existing shopping item and retries the same price operation', () => {
     const fixture = createFixture({ createdAt: { seconds: 100, nanoseconds: 12_500_000 }, quantity: 2, unit: 'L' }, 'buy');
     const element = fixture.nativeElement as HTMLElement;
-    const button = element.querySelector<HTMLButtonElement>('.price-toggle');
-    button?.click();
-    fixture.detectChanges();
+    openPrice(fixture);
     const form = element.querySelector<HTMLFormElement>('.price-editor');
     expect(form?.textContent).toContain('Regular price per L');
     listService.saveShoppingPrice.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
@@ -153,7 +170,8 @@ describe('ListItemComponent linked task authority', () => {
     const submit = () => form?.querySelector<HTMLButtonElement>('.price-save')?.click();
     submit();
     fixture.detectChanges();
-    expect(element.querySelector('[role=alert]')?.textContent).toContain('Try again');
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('try again');
+    expect(document.activeElement).toBe(form?.querySelector('input'));
     submit();
     fixture.detectChanges();
     const [first, retry] = listService.saveShoppingPrice.mock.calls;
@@ -203,14 +221,14 @@ describe('ListItemComponent linked task authority', () => {
     const element = fixture.nativeElement as HTMLElement;
     const pending = new Subject<void>();
     listService.saveShoppingPrice.mockReturnValueOnce(pending).mockReturnValueOnce(of(void 0));
-    const open = () => element.querySelector<HTMLButtonElement>('.price-toggle')?.click();
+    const open = () => openPrice(fixture);
     const save = () => element.querySelector<HTMLButtonElement>('.price-save')?.click();
     open();
     fixture.detectChanges();
     save();
     fixture.componentRef.setInput('$list', { id: 'to-buy', space: { id: 'space-2' }, brief: { type: 'buy' } });
     fixture.detectChanges();
-    expect(element.querySelector<HTMLButtonElement>('.price-toggle')?.disabled).toBe(true);
+    expect(element.querySelector<HTMLButtonElement>('.item-action-icon')?.disabled).toBe(true);
     pending.error(new HttpErrorResponse({ status: 503 }));
     fixture.detectChanges();
     open();
@@ -226,15 +244,64 @@ describe('ListItemComponent linked task authority', () => {
     'gives a specific reason and blocks direct retry for HTTP %s', (status, message) => {
       const fixture = createFixture({}, 'buy');
       const element = fixture.nativeElement as HTMLElement;
-      element.querySelector<HTMLButtonElement>('.price-toggle')?.click();
-      fixture.detectChanges();
+      openPrice(fixture);
       listService.saveShoppingPrice.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
       element.querySelector<HTMLButtonElement>('.price-save')?.click();
       fixture.detectChanges();
       expect(element.querySelector('[role=alert]')?.textContent).toContain(message);
       expect(element.querySelector<HTMLButtonElement>('.price-save')?.disabled).toBe(true);
+      expect(document.activeElement).toBe(element.querySelector('.price-editor .row-editor-close'));
     },
   );
+
+  it('explains an ambiguous comma without sending a price request', () => {
+    const fixture = createFixture({ currency: 'IQD', regularUnitPriceMinor: 12345 }, 'buy');
+    const element = fixture.nativeElement as HTMLElement;
+    openPrice(fixture);
+    const input = element.querySelector<HTMLInputElement>('.price-editor input[inputmode=decimal]');
+    if (!input) {
+      throw new Error('Price input is missing');
+    }
+    input.value = '25,000';
+    input.dispatchEvent(new Event('input'));
+    listService.shoppingPrices.parseShoppingPrice.mockReturnValueOnce(undefined);
+    listService.shoppingPrices.hasAmbiguousShoppingPriceComma.mockReturnValueOnce(true);
+    element.querySelector<HTMLButtonElement>('.price-save')?.click();
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('25.000. Enter thousands without separators, such as 25000');
+    expect(document.activeElement).toBe(input);
+    expect(listService.saveShoppingPrice).not.toHaveBeenCalled();
+  });
+
+  it('only mounts the media editor on request and restores focus on close', () => {
+    const fixture = createFixture({}, 'buy');
+    const element = fixture.nativeElement as HTMLElement;
+    const toggle = element.querySelector<HTMLButtonElement>('.item-action-icon');
+    expect(toggle?.getAttribute('aria-label')).toBe('Actions for Milk');
+    expect(element.querySelector('.price-toggle')).toBeNull();
+    expect(element.querySelector('sneat-media-editor')).toBeNull();
+    toggle?.click();
+    fixture.detectChanges();
+    const menu = element.querySelector('.item-actions-menu');
+    expect(document.activeElement).toBe(menu);
+    expect(menu?.querySelector('sneat-media-editor')?.textContent).toContain('Add image');
+    expect(element.querySelector('.row-photo-editor')).toBeNull();
+    expect(menu?.querySelector('input[type=file]')?.closest('ion-reorder')).toBeNull();
+    menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(element.querySelector('sneat-media-editor')).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('mounts a reorder handle only in reorder mode', () => {
+    const fixture = createFixture({}, 'buy');
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('ion-reorder')).toBeNull();
+    fixture.componentRef.setInput('$listMode', 'reorder');
+    fixture.detectChanges();
+    expect(element.querySelector('ion-reorder')?.getAttribute('aria-label')).toBe('Reorder Milk');
+    expect(element.querySelector('.item-action-icon')?.closest('ion-reorder')).toBeNull();
+  });
 
   it('delegates source-managed completion to the owning extension', async () => {
     const component = create({

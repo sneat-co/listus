@@ -93,9 +93,6 @@ func applyShoppingPrice(params *dal4listus.ListWorkerParams, edit *dto4listus.Sh
 }
 
 func shoppingListSize(list *dbo4listus.ListDbo) (int, error) {
-	if list.Type != dbo4listus.ListTypeToBuy {
-		return 0, nil
-	}
 	encoded, err := json.Marshal(list)
 	if err != nil {
 		return 0, fmt.Errorf("encode shopping list to check its size: %w", err)
@@ -103,29 +100,35 @@ func shoppingListSize(list *dbo4listus.ListDbo) (int, error) {
 	return len(encoded), nil
 }
 
+func shoppingListHasPrices(list *dbo4listus.ListDbo) bool {
+	return list.Type == dbo4listus.ListTypeToBuy && slices.ContainsFunc(list.Items, func(item *dbo4listus.ListItemBrief) bool {
+		return item != nil && item.RegularUnitPriceMinor != nil
+	})
+}
+
+func pricedShoppingListSize(list *dbo4listus.ListDbo) (int, error) {
+	if !shoppingListHasPrices(list) {
+		return 0, nil
+	}
+	return shoppingListSize(list)
+}
+
 // The JSON budget leaves headroom for Firestore's document overhead. Changes
 // to an already large list may keep its size or make it smaller.
 func checkShoppingListGrowth(before int, list *dbo4listus.ListDbo) error {
-	after, err := shoppingListSize(list)
+	after, err := pricedShoppingListSize(list)
 	if after >= shoppingListJSONBudget && after > before {
 		return ErrShoppingListCapacity
 	}
 	return err
 }
 
-func boundRecentShoppingItems(items []*dbo4listus.ListItemBrief) []*dbo4listus.ListItemBrief {
-	const historyBudget = 16 << 10
-	var recent []*dbo4listus.ListItemBrief
-	remaining := historyBudget
-	for _, item := range items {
-		encoded, err := json.Marshal(item)
-		if err != nil || len(encoded)+1 > remaining {
-			continue
-		}
-		recent = append(recent, item)
-		remaining -= len(encoded) + 1
-	}
-	return recent
+// When a priced list is close to its capacity, a deletion needs to release
+// space. Keep existing recents and skip only the new recent-item copy.
+func cacheRemovedListItems(list *dbo4listus.ListDbo) bool {
+	const minimumHeadroom = 16 << 10
+	size, err := pricedShoppingListSize(list)
+	return err == nil && size < shoppingListJSONBudget-minimumHeadroom
 }
 
 // Price belongs to the retained list item. Templates and recent-item records
