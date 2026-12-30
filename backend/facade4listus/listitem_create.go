@@ -25,6 +25,9 @@ func CreateListItems(ctx facade.ContextWithUser, request dto4listus.CreateListIt
 	if err = request.Validate(); err != nil {
 		return
 	}
+	if request.PriceEdit != nil {
+		return saveShoppingPrice(ctx, request)
+	}
 	content := request
 	content.RequestID = ""
 	change := repeatableChange("list_items_add", request.RequestID, content)
@@ -160,6 +163,11 @@ func createListItemsTxWorker(
 	if err = validateListInCreateListItems(list.Data); err != nil {
 		err = fmt.Errorf("list record is not valid: %w", err)
 		return
+	}
+	if list.Data.Type == dbo4listus.ListTypeToBuy {
+		if err = checkShoppingListCapacity(list.Data); err != nil {
+			return
+		}
 	}
 	if list.Record.Exists() {
 		updates := []update.Update{

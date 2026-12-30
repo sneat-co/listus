@@ -46,7 +46,7 @@ func DeleteListItems(ctx facade.ContextWithUser, request dto4listus.ListItemIDsR
 				if remove = removeAll || slices.Contains(request.ItemIDs, item.ID); remove {
 					deletedItems = append(deletedItems, item)
 					if !isInRecentItems(item) {
-						recentItems = append(recentItems, item)
+						recentItems = append(recentItems, withoutShoppingPrice(item))
 					}
 				}
 				return

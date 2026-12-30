@@ -8,7 +8,7 @@
         @switch (list.brief.type) {
           @case ("buy") {
             {{ listEmoji(list.brief) }}
-            To buy &mdash; {{ list.brief.title }}
+            {{ list.brief.title }}
           }
           @case ("cook") {
             {{ listEmoji(list.brief) }}
@@ -78,6 +78,20 @@
         >Completed
       </ion-segment-button>
     </ion-segment>
+    @if (shoppingEstimate(); as estimate) {
+      @if (estimate.totals.length || estimate.unpricedCount || estimate.unavailableCurrencies.length) {
+        <div class="basket-estimate" aria-live="polite">
+          <strong>Open basket estimate</strong>
+          @for (total of estimate.totals; track total.currency) {
+            <span>≈ {{ formatShoppingMoney(total) }}</span>
+          }
+          <span class="basket-unpriced">{{ estimate.unpricedCount }} unpriced</span>
+          @for (currency of estimate.unavailableCurrencies; track currency) {
+            <span class="basket-unpriced">{{ currency }} estimate unavailable</span>
+          }
+        </div>
+      }
+    }
     <!--		<div class="segment" [ngSwitch]="list?.brief?.type">-->
     <!--			<ion-segment [(ngModel)]="segment" *ngSwitchCase="'recipes'">-->
     <!--				<ion-segment-button value="list">Ingredients</ion-segment-button>-->

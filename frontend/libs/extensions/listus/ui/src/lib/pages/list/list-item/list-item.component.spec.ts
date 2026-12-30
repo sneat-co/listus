@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ToastController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -37,6 +38,15 @@ describe('ListItemComponent linked task authority', () => {
     setListItemsIsCompleted: vi.fn(),
     saveListItemDateTask: vi.fn(),
     deleteListItems: vi.fn(),
+    saveShoppingPrice: vi.fn(),
+    shoppingPrices: {
+      estimateShoppingLine: vi.fn(),
+      formatShoppingMoney: vi.fn(),
+      shoppingPriceInput: vi.fn(() => '2.25'),
+      shoppingQuantity: vi.fn(() => 2),
+      shoppingUnit: vi.fn(() => 'L'),
+      parseShoppingPrice: vi.fn(() => ({ currency: 'EUR', regularUnitPriceMinor: 225 })),
+    },
   };
   const sourceNavigator: IListItemSourceActionNavigator = {
     navigateToListItemSource: vi.fn(),
@@ -59,7 +69,7 @@ describe('ListItemComponent linked task authority', () => {
     ),
   };
 
-  function create(item: Record<string, unknown>) {
+  function createFixture(item: Record<string, unknown>, type = 'do') {
     TestBed.configureTestingModule({
       imports: [ListItemComponent],
       providers: [
@@ -89,16 +99,20 @@ describe('ListItemComponent linked task authority', () => {
     fixture.componentRef.setInput('$doneFilter', 'active');
     fixture.componentRef.setInput('$listMode', 'swipe');
     fixture.componentRef.setInput('$listItemWithUiState', {
-      brief: { id: 'item-1', title: 'Pay electricity', ...item },
+      brief: { id: 'item-1', title: type === 'buy' ? 'Milk' : 'Pay electricity', ...item },
       state: {},
     });
     fixture.componentRef.setInput('$list', {
-      id: 'tasks',
+      id: type === 'buy' ? 'groceries' : 'tasks',
       space: { id: 'space-1', type: 'family' },
-      brief: { id: 'tasks', type: 'do', title: 'To do' },
+      brief: { id: 'tasks', type, title: 'List' },
     });
     fixture.detectChanges();
-    return fixture.componentInstance as unknown as {
+    return fixture;
+  }
+
+  function create(item: Record<string, unknown>) {
+    return createFixture(item).componentInstance as unknown as {
       setIsDone(value: boolean): void;
       onDueDateChanged(event: Event): void;
     };
@@ -123,6 +137,39 @@ describe('ListItemComponent linked task authority', () => {
       }),
     );
     vi.mocked(sourceNavigator.navigateToListItemSource).mockResolvedValue(true);
+  });
+
+  it('edits the existing shopping item and retries the same price operation', () => {
+    const fixture = createFixture({ createdAt: { seconds: 100, nanoseconds: 12_500_000 } }, 'buy');
+    const element = fixture.nativeElement as HTMLElement;
+    const button = element.querySelector<HTMLButtonElement>('.price-toggle');
+    button?.click();
+    fixture.detectChanges();
+    const form = element.querySelector<HTMLFormElement>('.price-editor');
+    expect(form?.textContent).toContain('Regular price per L');
+    listService.saveShoppingPrice.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of(void 0));
+    const submit = () => form?.querySelector<HTMLButtonElement>('.price-save')?.click();
+    submit();
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('Try again');
+    submit();
+    fixture.detectChanges();
+    const [first, retry] = listService.saveShoppingPrice.mock.calls;
+    expect(first?.[0]).toEqual({
+      spaceID: 'space-1', listID: 'buy!groceries', requestID: expect.any(String),
+      priceEdit: {
+        itemID: 'item-1', expected: { createdAtMS: 100012, quantity: 2, unit: 'L' },
+        price: { currency: 'EUR', regularUnitPriceMinor: 225 },
+      },
+    });
+    expect(retry).toEqual(first);
+    expect(element.querySelector('.price-editor')).toBeNull();
+  });
+
+  it('keeps pricing out of to-do lists', () => {
+    const fixture = createFixture({});
+    expect((fixture.nativeElement as HTMLElement).querySelector('.price-toggle')).toBeNull();
   });
 
   it('delegates source-managed completion to the owning extension', async () => {
