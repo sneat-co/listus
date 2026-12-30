@@ -40,9 +40,30 @@ import {
   IApplyListTemplateResult,
 } from '@sneat/extension-listus-contract';
 import { listShortID } from '../list-id';
+import {
+  ShoppingPriceEditRequest,
+  estimateShoppingLine,
+  estimateShoppingList,
+  formatShoppingMoney,
+  hasAmbiguousShoppingPriceComma,
+  parseShoppingPrice,
+  shoppingPriceInput,
+  shoppingQuantity,
+  shoppingUnit,
+} from '../shopping-estimate';
 
 @Injectable()
 export class ListService extends ModuleSpaceItemService<IListBrief, IListDbo> {
+  public readonly shoppingPrices = {
+    estimateShoppingLine,
+    estimateShoppingList,
+    formatShoppingMoney,
+    hasAmbiguousShoppingPriceComma,
+    parseShoppingPrice,
+    shoppingPriceInput,
+    shoppingQuantity,
+    shoppingUnit,
+  };
   private readonly listusSpaceRecords: SneatFirestoreService<
     IListusSpaceDbo,
     IListusSpaceDbo
@@ -127,6 +148,16 @@ export class ListService extends ModuleSpaceItemService<IListBrief, IListDbo> {
       items: params.items,
     };
     return this.sneatApiService.post('listus/list_items_create', request);
+  }
+
+  public saveShoppingPrice(request: ShoppingPriceEditRequest): Observable<void> {
+    return this.sneatApiService.post<{ readonly items: readonly { readonly id: string }[]; readonly alreadyApplied?: object }>(
+      'listus/list_items_create', request,
+    ).pipe(map((response) => {
+      if (!response?.alreadyApplied && !response?.items?.some((item) => item.id === request.priceEdit.itemID)) {
+        throw new Error('The shopping price was not saved');
+      }
+    }));
   }
 
   public applyListTemplate(

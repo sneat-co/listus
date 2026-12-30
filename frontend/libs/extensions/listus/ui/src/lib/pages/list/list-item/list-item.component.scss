@@ -29,3 +29,148 @@ ion-item ion-buttons[slot='end'] ion-button.list-item-remove-button {
   --color: var(--ion-color-medium);
   opacity: 0.65;
 }
+
+.price-toggle,
+.price-amount {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 0.375rem;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+
+.shopping-quantity {
+  white-space: nowrap;
+}
+
+.price-toggle {
+  min-height: 44px;
+  padding: 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--ion-color-primary-shade);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.price-editor {
+  padding: 0.75rem 1rem;
+  background: var(--ion-color-light);
+  color: var(--ion-color-light-contrast);
+}
+
+.price-editor-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(5rem, 0.5fr);
+  gap: 0.75rem;
+  max-width: 24rem;
+}
+
+.price-editor label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.price-editor input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem;
+  border: 1px solid var(--ion-color-medium);
+  border-radius: 0.375rem;
+  background: var(--ion-background-color);
+  color: var(--ion-text-color);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.price-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+  max-width: 24rem;
+}
+
+.price-editor-actions ion-button::part(native) {
+  min-height: 44px;
+}
+
+.price-error {
+  color: var(--ion-color-danger-shade);
+  margin: 0.5rem 0;
+}
+
+.price-save {
+  min-height: 44px;
+  padding: 0.25rem 0.75rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.price-save:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.row-editor-close {
+  min-height: 44px;
+  padding: 0.25rem 0.75rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--ion-color-primary-shade);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.item-action-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--ion-color-medium-shade);
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+
+.row-photo-editor,
+.item-actions-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 1rem;
+  background: var(--ion-color-light);
+  color: var(--ion-color-light-contrast);
+}
+
+.item-action-remove {
+  color: var(--ion-color-danger-shade);
+}
+
+.item-actions-menu {
+  align-items: center;
+  gap: 0.125rem 0.25rem;
+  padding: 0.375rem 0.75rem;
+}
+
+.item-actions-menu .row-editor-close {
+  padding-inline: 0.5rem;
+}

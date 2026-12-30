@@ -3,6 +3,7 @@ package facade4listus
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 
@@ -83,6 +84,66 @@ func TestApplyListTemplateAddsRestoresPreservesAndRetriesWithoutMutation(t *test
 	}
 	if getListData(t, ctx, destination).Items[0].IsDone() {
 		t.Fatal("fresh click did not restore the completed regular item")
+	}
+}
+
+func TestShoppingTemplateKeepsPriceWithItsOriginalItem(t *testing.T) {
+	ctx, db := newTestDBWithSpace(t, testSpaceID, testUserID)
+	user := userCtx(ctx, testUserID)
+	template, err := CreateList(user, dto4listus.CreateListRequest{SpaceRequest: spaceRequest(testSpaceID), Type: dbo4listus.ListTypeToBuy, Title: "Regular groceries"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const destination = dbo4listus.BuyGroceriesListID
+	createItems(t, ctx, template.ID, "Milk", "Bread")
+	createItems(t, ctx, destination, "Milk")
+	price := dbo4listus.ShoppingPrice{Currency: "EUR", RegularUnitPriceMinor: new(int64(225))}
+	for _, listID := range []string{template.ID, destination} {
+		list := dal4listus.NewListEntry(testSpaceID, dbo4listus.ListKey(listID))
+		if err := db.Get(ctx, list.Record); err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range list.Data.Items {
+			item.ShoppingPrice = price
+		}
+		if listID == destination {
+			list.Data.Items[0].Status = "done"
+		}
+		if err := db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+			return tx.Set(ctx, list.Record)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	request := dto4listus.ApplyListTemplateRequest{SpaceID: testSpaceID, SourceListID: dbo4listus.ListKey(template.ID), DestinationListID: destination, RequestID: "template-click"}
+	result, err := ApplyListTemplate(user, request)
+	if err != nil || len(result.Added) != 1 || len(result.Restored) != 1 || result.Added[0].RegularUnitPriceMinor != nil || result.Restored[0].RegularUnitPriceMinor != nil {
+		t.Fatalf("template result: %+v, %v", result, err)
+	}
+	list := getListData(t, ctx, destination)
+	if !list.Items[0].MatchesRegularUnitPrice(price) || list.Items[1].RegularUnitPriceMinor != nil {
+		t.Fatal("template did not distinguish restored and copied items")
+	}
+	_, _, err = DeleteListItems(user, dto4listus.ListItemIDsRequest{ListRequest: listRequest(testSpaceID, destination), ItemIDs: []string{list.Items[0].ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list = getListData(t, ctx, destination)
+	if len(list.RecentItems) != 1 || list.RecentItems[0].RegularUnitPriceMinor != nil {
+		t.Fatal("recent items should not carry a price")
+	}
+	entry := dal4listus.NewListEntry(testSpaceID, destination)
+	*entry.Data = *list
+	entry.Data.Items[0].Title = strings.Repeat("B", 512<<10)
+	entry.Data.Items[0].ShoppingPrice = price
+	if err := db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return tx.Set(ctx, entry.Record)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	request.RequestID = "capacity-check"
+	if _, err := ApplyListTemplate(user, request); !errors.Is(err, ErrShoppingListCapacity) {
+		t.Fatalf("template over capacity: %v", err)
 	}
 }
 
