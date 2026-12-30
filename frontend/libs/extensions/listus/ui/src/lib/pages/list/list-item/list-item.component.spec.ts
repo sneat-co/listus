@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ToastController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -13,7 +14,7 @@ import {
   ISourceLinkedDateTaskReader,
   SOURCE_LINKED_DATE_TASK_READER,
 } from '@sneat/extension-calendarius-contract';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ListusComponentBaseParams } from '../../../listus-component-base-params';
 import { ListDialogsService } from '../../dialogs/ListDialogs.service';
 import { ListItemComponent } from './list-item.component';
@@ -37,6 +38,13 @@ describe('ListItemComponent linked task authority', () => {
     setListItemsIsCompleted: vi.fn(),
     saveListItemDateTask: vi.fn(),
     deleteListItems: vi.fn(),
+    saveShoppingPrice: vi.fn(),
+    shoppingPrices: {
+      estimateShoppingLine: vi.fn(),
+      formatShoppingMoney: vi.fn(),
+      shoppingPriceInput: vi.fn(() => '2.25'),
+      parseShoppingPrice: vi.fn(() => ({ currency: 'EUR', regularUnitPriceMinor: 225 })),
+    },
   };
   const sourceNavigator: IListItemSourceActionNavigator = {
     navigateToListItemSource: vi.fn(),
@@ -59,14 +67,17 @@ describe('ListItemComponent linked task authority', () => {
     ),
   };
 
-  function create(item: Record<string, unknown>) {
+  function createFixture(item: Record<string, unknown>, type = 'do', legacy = false) {
     TestBed.configureTestingModule({
       imports: [ListItemComponent],
       providers: [
         provideNoopAnimations(),
         {
           provide: ListusComponentBaseParams,
-          useValue: { listService, spaceParams: { errorLogger } },
+          useValue: {
+            listService: legacy ? { ...listService, shoppingPrices: undefined, saveShoppingPrice: undefined } : listService,
+            spaceParams: { errorLogger },
+          },
         },
         { provide: ListDialogsService, useValue: {} },
         {
@@ -89,16 +100,20 @@ describe('ListItemComponent linked task authority', () => {
     fixture.componentRef.setInput('$doneFilter', 'active');
     fixture.componentRef.setInput('$listMode', 'swipe');
     fixture.componentRef.setInput('$listItemWithUiState', {
-      brief: { id: 'item-1', title: 'Pay electricity', ...item },
+      brief: { id: 'item-1', title: type === 'buy' ? 'Milk' : 'Pay electricity', ...item },
       state: {},
     });
     fixture.componentRef.setInput('$list', {
-      id: 'tasks',
+      id: type === 'buy' ? 'groceries' : 'tasks',
       space: { id: 'space-1', type: 'family' },
-      brief: { id: 'tasks', type: 'do', title: 'To do' },
+      brief: { id: 'tasks', type, title: 'List' },
     });
     fixture.detectChanges();
-    return fixture.componentInstance as unknown as {
+    return fixture;
+  }
+
+  function create(item: Record<string, unknown>) {
+    return createFixture(item).componentInstance as unknown as {
       setIsDone(value: boolean): void;
       onDueDateChanged(event: Event): void;
     };
@@ -124,6 +139,102 @@ describe('ListItemComponent linked task authority', () => {
     );
     vi.mocked(sourceNavigator.navigateToListItemSource).mockResolvedValue(true);
   });
+
+  it('edits the existing shopping item and retries the same price operation', () => {
+    const fixture = createFixture({ createdAt: { seconds: 100, nanoseconds: 12_500_000 }, quantity: 2, unit: 'L' }, 'buy');
+    const element = fixture.nativeElement as HTMLElement;
+    const button = element.querySelector<HTMLButtonElement>('.price-toggle');
+    button?.click();
+    fixture.detectChanges();
+    const form = element.querySelector<HTMLFormElement>('.price-editor');
+    expect(form?.textContent).toContain('Regular price per L');
+    listService.saveShoppingPrice.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of(void 0));
+    const submit = () => form?.querySelector<HTMLButtonElement>('.price-save')?.click();
+    submit();
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('Try again');
+    submit();
+    fixture.detectChanges();
+    const [first, retry] = listService.saveShoppingPrice.mock.calls;
+    expect(first?.[0]).toEqual({
+      spaceID: 'space-1', listID: 'buy!groceries', requestID: expect.any(String),
+      priceEdit: {
+        itemID: 'item-1', expected: { createdAtMS: 100012, quantity: 2, unit: 'L' },
+        price: { currency: 'EUR', regularUnitPriceMinor: 225 },
+      },
+    });
+    expect(retry).toEqual(first);
+    expect(element.querySelector('.price-editor')).toBeNull();
+  });
+
+  it('keeps pricing out of to-do lists', () => {
+    const fixture = createFixture({});
+    expect((fixture.nativeElement as HTMLElement).querySelector('.price-toggle')).toBeNull();
+  });
+
+  it.each([{ quantity: { value: 2, unit: 'L' } }, { quantity: 2, unit: 'L' }])(
+    'renders shopping quantity in a legacy host without pricing support', (item) => {
+      const fixture = createFixture(item, 'buy', true);
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('.shopping-quantity')?.textContent).toContain('2 L');
+      expect(element.querySelector('.price-toggle')).toBeNull();
+    },
+  );
+
+  it.each(['0001-01-01T00:00:00Z', { seconds: -62_135_596_800, nanoseconds: 0 }])(
+    'normalizes the legacy zero timestamp and offers an edit for an unavailable estimate', (createdAt) => {
+      const fixture = createFixture({ createdAt, currency: 'EUR', regularUnitPriceMinor: 225 }, 'buy');
+      const element = fixture.nativeElement as HTMLElement;
+      const toggle = element.querySelector<HTMLButtonElement>('.price-toggle');
+      expect(toggle?.getAttribute('aria-label')).toContain('Estimate unavailable · Edit price for Milk each');
+      toggle?.click();
+      fixture.detectChanges();
+      listService.saveShoppingPrice.mockReturnValueOnce(of(void 0));
+      element.querySelector<HTMLButtonElement>('.price-save')?.click();
+      expect(listService.saveShoppingPrice).toHaveBeenLastCalledWith(expect.objectContaining({
+        priceEdit: expect.objectContaining({ expected: expect.objectContaining({ createdAtMS: 0 }) }),
+      }));
+    },
+  );
+
+  it('discards an old failed save when the row is reused in a new list', () => {
+    const fixture = createFixture({}, 'buy');
+    const element = fixture.nativeElement as HTMLElement;
+    const pending = new Subject<void>();
+    listService.saveShoppingPrice.mockReturnValueOnce(pending).mockReturnValueOnce(of(void 0));
+    const open = () => element.querySelector<HTMLButtonElement>('.price-toggle')?.click();
+    const save = () => element.querySelector<HTMLButtonElement>('.price-save')?.click();
+    open();
+    fixture.detectChanges();
+    save();
+    fixture.componentRef.setInput('$list', { id: 'to-buy', space: { id: 'space-2' }, brief: { type: 'buy' } });
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLButtonElement>('.price-toggle')?.disabled).toBe(true);
+    pending.error(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+    open();
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')).toBeNull();
+    save();
+    const [oldRequest, newRequest] = listService.saveShoppingPrice.mock.calls.map(([request]) => request);
+    expect(newRequest).toMatchObject({ spaceID: 'space-2', listID: 'buy!to-buy' });
+    expect(oldRequest.requestID).not.toEqual(newRequest.requestID);
+  });
+
+  it.each([[401, 'permission'], [403, 'permission'], [409, 'check the item'], [413, 'list is full']])(
+    'gives a specific reason and blocks direct retry for HTTP %s', (status, message) => {
+      const fixture = createFixture({}, 'buy');
+      const element = fixture.nativeElement as HTMLElement;
+      element.querySelector<HTMLButtonElement>('.price-toggle')?.click();
+      fixture.detectChanges();
+      listService.saveShoppingPrice.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+      element.querySelector<HTMLButtonElement>('.price-save')?.click();
+      fixture.detectChanges();
+      expect(element.querySelector('[role=alert]')?.textContent).toContain(message);
+      expect(element.querySelector<HTMLButtonElement>('.price-save')?.disabled).toBe(true);
+    },
+  );
 
   it('delegates source-managed completion to the owning extension', async () => {
     const component = create({

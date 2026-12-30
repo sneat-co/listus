@@ -25,6 +25,9 @@ func CreateListItems(ctx facade.ContextWithUser, request dto4listus.CreateListIt
 	if err = request.Validate(); err != nil {
 		return
 	}
+	if request.PriceEdit != nil {
+		return saveShoppingPrice(ctx, request)
+	}
 	content := request
 	content.RequestID = ""
 	change := repeatableChange("list_items_add", request.RequestID, content)
@@ -111,6 +114,10 @@ func createListItemsTxWorker(
 			}
 		}
 	}
+	before, err := shoppingListSize(list.Data)
+	if err != nil {
+		return response, list, err
+	}
 
 	listBrief, isExistingBrief := params.SpaceModuleEntry.Data.Lists[string(request.ListID)]
 	if !isExistingBrief {
@@ -175,11 +182,17 @@ func createListItemsTxWorker(
 				return
 			}
 		}
+		if err = checkShoppingListGrowth(before, list.Data); err != nil {
+			return
+		}
 		if err = txUpdateInCreateListItems(ctx, tx, list.Key, updates); err != nil {
 			err = fmt.Errorf("failed to update list record: %w", err)
 			return
 		}
 	} else {
+		if err = checkShoppingListGrowth(before, list.Data); err != nil {
+			return
+		}
 		if err = txInsertInCreateListItems(ctx, tx, list.Record); err != nil {
 			err = fmt.Errorf("failed to insert list record: %w", err)
 			return

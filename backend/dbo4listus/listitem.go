@@ -80,6 +80,8 @@ type ListItemBase struct {
 	// verbatim. No enum, normalisation, or conversion happens at this layer.
 	Unit string `json:"unit,omitempty" firestore:"unit,omitempty"`
 
+	ShoppingPrice
+
 	// The following fields are optional and only used by "watch"-typed list
 	// items (movies). Kept compact & flat as items are rewritten as a whole
 	// array on every mutation (see ListDbo.Items). All omitempty so non-watch

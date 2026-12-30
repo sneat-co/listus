@@ -19,3 +19,18 @@ ion-reorder.list-item-row {
   display: block;
   overflow: hidden;
 }
+
+.basket-estimate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--ion-color-step-150, #ddd);
+  color: var(--ion-text-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.basket-unpriced {
+  color: var(--ion-color-medium-shade);
+}
