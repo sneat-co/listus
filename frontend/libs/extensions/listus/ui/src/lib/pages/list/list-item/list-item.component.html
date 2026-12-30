@@ -24,25 +24,36 @@
         (ionChange)="onIsDoneCheckboxChanged($event)"
       />
     }
-    <ion-label
-      [class.done]="$doneFilter() !== 'completed' && $isDone()"
-      class="ion-text-wrap"
-      (click)="goListItem()"
-    >
-      @if (listItem.emoji) {
-        {{ listItem.emoji }}
-      } @else {
-        <!--
-				TODO(help-wanted): This is a hack to make an item with and without emoji to be aligned.
-				Needs a better solution.
-				-->
-        &nbsp;&nbsp;&nbsp;&nbsp;
-      }
-      {{ listItem.title }}
-      @if (listItem.quantity) {
-        <ion-text color="medium" style="font-style: italic">
-          &mdash; {{ listItem.quantity.value }}{{ listItem.quantity.unit }}
-        </ion-text>
+    <ion-label class="ion-text-wrap" (click)="goListItem()">
+      <span [class.done]="$doneFilter() !== 'completed' && $isDone()">
+        @if (listItem.emoji) {
+          {{ listItem.emoji }}
+        }
+        {{ listItem.title }}
+        @if ($isShoppingItem() && $shoppingQuantity()) {
+          <ion-text color="medium" class="shopping-quantity">
+            &mdash; {{ $shoppingQuantity() }} {{ $shoppingUnit() }}
+          </ion-text>
+        } @else if (!$isShoppingItem() && listItem.quantity) {
+          <ion-text color="medium" style="font-style: italic">
+            &mdash; {{ listItem.quantity.value }}{{ listItem.quantity.unit }}
+          </ion-text>
+        }
+      </span>
+      @if ($canEditPrice() && $hasShoppingPrice()) {
+        <button
+          #priceToggle
+          type="button"
+          class="price-toggle"
+          [attr.aria-expanded]="$showingPriceEditor()"
+          [attr.aria-label]="$priceActionName()"
+          [disabled]="$isSettingIsDone() || priceSaving()"
+          (click)="$event.stopPropagation(); togglePriceEditor()"
+        >
+          {{ $priceActionLabel() }}
+        </button>
+      } @else if ($isShoppingItem() && $shoppingLine(); as line) {
+        <ion-text class="price-amount">≈ {{ line }}</ion-text>
       }
     </ion-label>
     @if (listItem.category) {
@@ -76,17 +87,38 @@
           />
         </ion-button>
       }
-      @if (!listItem.sourceManagement) {
-        <sneat-media-editor
-          [target]="photoTarget"
-          role="photo"
-          [mediaID]="listItem.photo?.mediaID"
-          (changed)="onPhotoChanged($event)"
-        />
-      }
     }
 
     <ion-buttons slot="end">
+      @if ($photoTarget() && !listItem.sourceManagement) {
+        @if ($isShoppingItem()) {
+          <button
+            #itemActionsToggle
+            type="button"
+            class="item-action-icon"
+            [attr.aria-label]="'Actions for ' + listItem.title"
+            title="Item actions"
+            [attr.aria-expanded]="!!$editingItemActions()"
+            [disabled]="$isSettingIsDone() || priceSaving()"
+            (click)="$event.stopPropagation(); toggleItemActions()"
+          >
+            <ion-icon name="ellipsis-horizontal" aria-hidden="true" />
+          </button>
+        } @else {
+          <button
+            #photoToggle
+            type="button"
+            class="item-action-icon photo-editor-toggle"
+            [attr.aria-label]="(listItem.photo ? 'Edit photo for ' : 'Add photo for ') + listItem.title"
+            [attr.title]="listItem.photo ? 'Edit photo' : 'Add photo'"
+            [attr.aria-expanded]="!!$editingPhoto()"
+            [disabled]="$isSettingIsDone()"
+            (click)="$event.stopPropagation(); openPhotoEditor()"
+          >
+            <ion-icon name="camera-outline" aria-hidden="true" />
+          </button>
+        }
+      }
       @if (listItem.sourceManagement) {
         <ion-button
           aria-label="Open source for {{ listItem.title }}"
@@ -128,11 +160,11 @@
         }
       }
       <!--					<ion-button *ngIf="listType === 'to-cook'" (click)="openCopyListItemDialog(listItem, $event)">🛒</ion-button>-->
-      @if ($isReorderMode()) {
+      @if (!$isShoppingItem() && $isReorderMode()) {
         <ion-button (click)="deleteFromList(listItem)" color="medium">
           <ion-icon name="close-outline" />
         </ion-button>
-      } @else {
+      } @else if (!$isShoppingItem()) {
         <ion-button
           aria-label="Remove {{ listItem.title }}"
           class="list-item-remove-button"
@@ -153,7 +185,9 @@
       <ion-spinner color="medium" />
     }
 
-    <ion-reorder slot="end"></ion-reorder>
+    @if ($isReorderMode()) {
+      <ion-reorder slot="end" role="img" [attr.aria-label]="'Reorder ' + listItem.title" />
+    }
   </ion-item>
   <ion-item-options side="start" (ionSwipe)="setIsDone(false, ionSliding)">
     @if ($isDone()) {
@@ -190,3 +224,90 @@
     </ion-item-option>
   </ion-item-options>
 </ion-item-sliding>
+
+@if ($editingItemActions(); as photoTarget) {
+  <div #itemActionsMenu class="item-actions-menu" role="group" tabindex="-1" [attr.aria-label]="'Actions for ' + listItem.title" (keydown.escape)="closeItemActions()">
+    <div role="group" aria-label="Photo actions">
+      <sneat-media-editor
+        [target]="photoTarget"
+        role="photo"
+        [mediaID]="listItem.photo?.mediaID"
+        (changed)="onPhotoChanged($event)"
+      />
+    </div>
+    @if ($canEditPrice()) {
+      <button type="button" class="row-editor-close" (click)="editPriceFromActions()">
+        {{ $hasShoppingPrice() ? 'Edit price' : 'Set price' }}
+      </button>
+    }
+    @if (!listItem.dateTask) {
+      <button type="button" class="row-editor-close item-action-remove" [attr.aria-label]="'Remove item ' + listItem.title" (click)="closeItemActions(); confirmDeleteFromList(listItem, $event)">
+        Remove
+      </button>
+    }
+  </div>
+}
+
+@if ($editingPhoto(); as photoTarget) {
+  <div #photoEditor class="row-photo-editor" role="group" tabindex="-1" [attr.aria-label]="'Photo for ' + listItem.title" (keydown.escape)="closePhotoEditor()">
+    <sneat-media-editor
+      [target]="photoTarget"
+      role="photo"
+      [mediaID]="listItem.photo?.mediaID"
+      (changed)="onPhotoChanged($event)"
+    />
+    <button type="button" class="row-editor-close" (click)="closePhotoEditor()">Close photo editor</button>
+  </div>
+}
+
+@if ($showingPriceEditor()) {
+  <form class="price-editor" (submit)="savePrice($event)" (keydown.escape)="closePriceEditor()">
+    <div class="price-editor-fields">
+      <label>
+        Regular price {{ $shoppingUnit() ? 'per ' + $shoppingUnit() : 'each' }}
+        <input
+          #priceInput
+          inputmode="decimal"
+          maxlength="24"
+          [value]="priceAmount()"
+          [disabled]="priceSaving() || priceBlocked()"
+          [attr.aria-invalid]="invalidPriceField() === 'amount' ? 'true' : null"
+          [attr.aria-describedby]="invalidPriceField() === 'amount' ? 'price-error-' + listItem.id : null"
+          (input)="priceAmount.set(priceInput.value)"
+          (keydown.enter)="savePrice($event)"
+        />
+      </label>
+      <label>
+        Currency
+        <input
+          #currencyInput
+          autocomplete="off"
+          autocapitalize="characters"
+          maxlength="3"
+          placeholder="EUR"
+          [value]="priceCurrency()"
+          [disabled]="priceSaving() || priceBlocked()"
+          [attr.aria-invalid]="invalidPriceField() === 'currency' ? 'true' : null"
+          [attr.aria-describedby]="invalidPriceField() === 'currency' ? 'price-error-' + listItem.id : null"
+          (input)="priceCurrency.set(currencyInput.value)"
+          (keydown.enter)="savePrice($event)"
+        />
+      </label>
+    </div>
+    @if (priceError()) {
+      <p class="price-error" role="alert" [id]="'price-error-' + listItem.id">{{ priceError() }}</p>
+    }
+    <div class="price-editor-actions">
+      @if ($draftHasPrice()) {
+        <button type="button" class="row-editor-close price-remove"
+          [disabled]="priceSaving() || priceBlocked()" (click)="savePrice($event, true)">Remove price</button>
+      }
+      <button #priceClose type="button" class="row-editor-close" [disabled]="priceSaving()" (click)="closePriceEditor()">
+        {{ priceBlocked() ? 'Close' : 'Cancel' }}
+      </button>
+      <button type="submit" class="price-save" [disabled]="priceSaving() || priceBlocked()" (click)="savePrice($event)">
+        @if (priceSaving()) { <ion-spinner name="lines-small" aria-hidden="true" /> Saving… } @else { Save price }
+      </button>
+    </div>
+  </form>
+}

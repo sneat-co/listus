@@ -73,13 +73,17 @@ func ApplyListTemplate(ctx facade.ContextWithUser, request dto4listus.ApplyListT
 		if getErr := tx.Get(ctx, source.Record); getErr != nil {
 			return fmt.Errorf("source template list: %w", getErr)
 		}
+		before, err := pricedShoppingListSize(params.List.Data)
+		if err != nil {
+			return err
+		}
 		for _, templateItem := range source.Data.Items {
 			if templateItem == nil {
 				continue
 			}
-			copyItem := *templateItem
+			copyItem := withoutShoppingPrice(templateItem)
 			copyItem.Status = ""
-			existing := matchingItem(params.List.Data.Items, &copyItem)
+			existing := matchingItem(params.List.Data.Items, copyItem)
 			if existing == nil {
 				copyItem.ID = ""
 				id, idErr := generateRandomListItemID(params.List.Data.Items, "")
@@ -87,18 +91,21 @@ func ApplyListTemplate(ctx facade.ContextWithUser, request dto4listus.ApplyListT
 					return idErr
 				}
 				copyItem.ID, copyItem.CreatedAt, copyItem.CreatedBy = id, params.Started, params.UserID()
-				params.List.Data.Items = append(params.List.Data.Items, &copyItem)
-				result.Added = append(result.Added, &copyItem)
+				params.List.Data.Items = append(params.List.Data.Items, copyItem)
+				result.Added = append(result.Added, copyItem)
 			} else if existing.IsDone() {
 				existing.Status = ""
-				result.Restored = append(result.Restored, cloneListItem(existing))
+				result.Restored = append(result.Restored, withoutShoppingPrice(existing))
 			} else {
-				result.Unchanged = append(result.Unchanged, cloneListItem(existing))
+				result.Unchanged = append(result.Unchanged, withoutShoppingPrice(existing))
 			}
 		}
 		params.List.Data.Count = len(params.List.Data.Items)
 		if validateErr := params.List.Data.Validate(); validateErr != nil {
 			return fmt.Errorf("resulting destination list: %w", validateErr)
+		}
+		if err := checkShoppingListGrowth(before, params.List.Data); err != nil {
+			return err
 		}
 		if destinationExists {
 			params.List.Record.MarkAsChanged()
@@ -120,10 +127,6 @@ func matchingItem(items []*dbo4listus.ListItemBrief, wanted *dbo4listus.ListItem
 		}
 	}
 	return nil
-}
-func cloneListItem(item *dbo4listus.ListItemBrief) *dbo4listus.ListItemBrief {
-	clone := *item
-	return &clone
 }
 func templateReceiptID(userID, requestID string) string {
 	h := sha256.New()

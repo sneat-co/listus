@@ -52,11 +52,38 @@ func RunRepeatableListWorker[R any](
 	worker RepeatableListWorker[R],
 	repeated func(applied *receipts4spaceus.Applied, list ListEntry) R,
 ) (result R, err error) {
+	return runRepeatableListWorker(ctx, request, change, false, worker, repeated)
+}
+
+// RunRepeatableMemberListWorker requires live space membership for mutations
+// and for receipt replays, including in system spaces.
+func RunRepeatableMemberListWorker[R any](
+	ctx facade.ContextWithUser,
+	request dto4listus.ListRequest,
+	change receipts4spaceus.Change,
+	worker RepeatableListWorker[R],
+	repeated func(applied *receipts4spaceus.Applied, list ListEntry) R,
+) (result R, err error) {
+	return runRepeatableListWorker(ctx, request, change, true, worker, repeated)
+}
+
+func runRepeatableListWorker[R any](
+	ctx facade.ContextWithUser,
+	request dto4listus.ListRequest,
+	change receipts4spaceus.Change,
+	requireMember bool,
+	worker RepeatableListWorker[R],
+	repeated func(applied *receipts4spaceus.Applied, list ListEntry) R,
+) (result R, err error) {
 	err = dal4spaceus.RunModuleSpaceWorkerWithUserCtx(ctx, request.SpaceID, const4listus.ExtensionID, new(dbo4listus.ListusSpaceDbo),
 		func(ctx facade.ContextWithUser, tx dal.ReadwriteTransaction, spaceWorkerParams *dal4spaceus.ModuleSpaceWorkerParams[*dbo4listus.ListusSpaceDbo]) (err error) {
 			result = *new(R)
 			// The check before the transaction may be out of date.
-			if err = spaceWorkerParams.AuthorizeSpaceAccess(ctx, tx); err != nil {
+			authorize := spaceWorkerParams.AuthorizeSpaceAccess
+			if requireMember {
+				authorize = spaceWorkerParams.RequireSpaceMember
+			}
+			if err = authorize(ctx, tx); err != nil {
 				return err
 			}
 			// Before the list, because a repeat must not depend on what happened to it since.
