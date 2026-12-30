@@ -16,6 +16,11 @@ const baseURL = process.env['BASE_URL'] || 'http://localhost:4200';
  */
 export default defineConfig({
   ...nxE2EPreset(__filename, { testDir: './src' }),
+  // The dated-task lifecycle requires an integrated Listus and Calendarius stack.
+  testIgnore:
+    process.env['LISTUS_E2E_DATED_TASK'] === '1'
+      ? []
+      : ['**/dated-task-live.spec.ts'],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL,
