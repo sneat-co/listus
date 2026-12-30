@@ -1,3 +1,73 @@
+## 0.1.51 (2026-12-30)
+
+### 🚀 Features
+
+- add shopping list price estimates ([2fbd9a9](https://github.com/sneat-co/listus/commit/2fbd9a9))
+- **backend:** own the Listus conversation catalog ([8977f23](https://github.com/sneat-co/listus/commit/8977f23))
+- **backend:** own the Listus conversation catalog ([#205](https://github.com/sneat-co/listus/pull/205))
+- **backend:** read lists, and changes that are safe to repeat ([591b4c2](https://github.com/sneat-co/listus/commit/591b4c2))
+- **backend:** list API for assistants, with access checked in every transaction ([#207](https://github.com/sneat-co/listus/pull/207))
+
+### 🩹 Fixes
+
+- **backend:** check access to a list again in the transaction ([3a266d3](https://github.com/sneat-co/listus/commit/3a266d3))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.142.26 ([1bd7367](https://github.com/sneat-co/listus/commit/1bd7367))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.142.26 ([#201](https://github.com/sneat-co/listus/pull/201))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.142.27 ([e904000](https://github.com/sneat-co/listus/commit/e904000))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.142.27 ([#202](https://github.com/sneat-co/listus/pull/202))
+- **deps:** update sneat-co dependencies ([145972a](https://github.com/sneat-co/listus/commit/145972a))
+- **deps:** update sneat-co dependencies ([#203](https://github.com/sneat-co/listus/pull/203))
+- **deps:** update sneat-co dependencies ([9c9a522](https://github.com/sneat-co/listus/commit/9c9a522))
+- **deps:** update sneat-co dependencies ([#206](https://github.com/sneat-co/listus/pull/206))
+- **deps:** update sneat-co dependencies ([9403b11](https://github.com/sneat-co/listus/commit/9403b11))
+- **deps:** update sneat-co dependencies ([#208](https://github.com/sneat-co/listus/pull/208))
+- **deps:** update sneat-co dependencies ([d32ec2a](https://github.com/sneat-co/listus/commit/d32ec2a))
+- **deps:** update sneat-co dependencies ([#210](https://github.com/sneat-co/listus/pull/210))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.93.3 ([19d87f6](https://github.com/sneat-co/listus/commit/19d87f6))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.93.3 ([#211](https://github.com/sneat-co/listus/pull/211))
+- **deps:** update sneat-co dependencies ([764a899](https://github.com/sneat-co/listus/commit/764a899))
+- **deps:** update sneat-co dependencies ([#212](https://github.com/sneat-co/listus/pull/212))
+- **deps:** update sneat-co dependencies ([9802b26](https://github.com/sneat-co/listus/commit/9802b26))
+- **deps:** update sneat-co dependencies ([#213](https://github.com/sneat-co/listus/pull/213))
+- **deps:** update sneat-co dependencies ([589361a](https://github.com/sneat-co/listus/commit/589361a))
+- **deps:** update sneat-co dependencies ([#214](https://github.com/sneat-co/listus/pull/214))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.144.5 ([c08922e](https://github.com/sneat-co/listus/commit/c08922e))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.144.5 ([#215](https://github.com/sneat-co/listus/pull/215))
+- **deps:** update sneat-co dependencies ([1eb640b](https://github.com/sneat-co/listus/commit/1eb640b))
+- **deps:** update sneat-co dependencies ([#216](https://github.com/sneat-co/listus/pull/216))
+- **deps:** update sneat-co dependencies to v0.27.65 ([f5c35f3](https://github.com/sneat-co/listus/commit/f5c35f3))
+- **deps:** update sneat-co dependencies to v0.27.65 ([#217](https://github.com/sneat-co/listus/pull/217))
+- **deps:** update sneat-co dependencies ([b2765c9](https://github.com/sneat-co/listus/commit/b2765c9))
+- **deps:** update sneat-co dependencies ([#219](https://github.com/sneat-co/listus/pull/219))
+- **deps:** update sneat-co dependencies ([3ba1bf2](https://github.com/sneat-co/listus/commit/3ba1bf2))
+- **deps:** update sneat-co dependencies ([#221](https://github.com/sneat-co/listus/pull/221))
+- **deps:** update sneat-co dependencies ([fe12fae](https://github.com/sneat-co/listus/commit/fe12fae))
+- **deps:** update sneat-co dependencies ([#222](https://github.com/sneat-co/listus/pull/222))
+- **deps:** update sneat-co dependencies ([d96c202](https://github.com/sneat-co/listus/commit/d96c202))
+- **deps:** update sneat-co dependencies ([#223](https://github.com/sneat-co/listus/pull/223))
+- **deps:** update sneat-co dependencies ([ef738b9](https://github.com/sneat-co/listus/commit/ef738b9))
+- **deps:** update sneat-co dependencies ([#224](https://github.com/sneat-co/listus/pull/224))
+- **deps:** update sneat-co dependencies ([3ab32b2](https://github.com/sneat-co/listus/commit/3ab32b2))
+- **deps:** update sneat-co dependencies ([#225](https://github.com/sneat-co/listus/pull/225))
+- **deps:** update third-party non-major dependencies ([b3453cc](https://github.com/sneat-co/listus/commit/b3453cc))
+- **deps:** update third-party non-major dependencies ([#220](https://github.com/sneat-co/listus/pull/220))
+- **deps:** update sneat-co dependencies ([1fe29e4](https://github.com/sneat-co/listus/commit/1fe29e4))
+- **deps:** update sneat-co dependencies ([#228](https://github.com/sneat-co/listus/pull/228))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.94.5 ([8d76c58](https://github.com/sneat-co/listus/commit/8d76c58))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.94.5 ([#229](https://github.com/sneat-co/listus/pull/229))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.144.16 ([446377e](https://github.com/sneat-co/listus/commit/446377e))
+- **deps:** update module github.com/sneat-co/sneat-core-modules to v0.144.16 ([#230](https://github.com/sneat-co/listus/pull/230))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.94.6 ([52ac446](https://github.com/sneat-co/listus/commit/52ac446))
+- **deps:** update module github.com/sneat-co/sneat-go-core to v0.94.6 ([#231](https://github.com/sneat-co/listus/pull/231))
+- **listus:** check Space membership and keep all items on reorder ([28bc7b8](https://github.com/sneat-co/listus/commit/28bc7b8))
+- **listus:** check Space membership and keep all items on reorder ([#204](https://github.com/sneat-co/listus/pull/204))
+- **listus:** distinguish item removal from photo removal ([0ed97db](https://github.com/sneat-co/listus/commit/0ed97db))
+- **listus-e2e:** keep the dated lifecycle explicitly opt-in ([e24deae](https://github.com/sneat-co/listus/commit/e24deae))
+
+### ❤️ Thank You
+
+- Alexander Trakhimenok @trakhimenok
+
 ## 0.1.46 (2026-12-21)
 
 ### 🚀 Features
