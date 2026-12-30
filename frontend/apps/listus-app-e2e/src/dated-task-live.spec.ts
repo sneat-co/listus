@@ -85,10 +85,6 @@ test('real @authenticated Listus due task stays linked through its lifecycle', a
   page,
   request,
 }) => {
-  test.skip(
-    process.env['LISTUS_E2E_DATED_TASK'] !== '1',
-    'Requires the integrated local Listus and Calendarius stack',
-  );
   test.setTimeout(120_000);
   const linkedDueErrors: string[] = [];
   page.on('console', (message) => {
@@ -122,9 +118,7 @@ test('real @authenticated Listus due task stays linked through its lifecycle', a
     type: 'do',
     title: `Payments ${suffix}`,
   });
-  const listSubID = createdList.id.startsWith('do!')
-    ? createdList.id.slice('do!'.length)
-    : createdList.id;
+  const listSubID = createdList.id.replace(/^do!/, '');
   const listURL = `/space/family/${spaceID}/list/do/${listSubID}`;
   const title = `Renew insurance ${suffix}`;
 
