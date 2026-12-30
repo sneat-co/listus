@@ -23,15 +23,13 @@ import { ListItemComponent } from './list-item.component';
 // jsdom has no layout engine and cannot resolve the relative `svg/*.svg`
 // URLs Ionicons lazily fetches for an unregistered icon name, so rendering
 // any <ion-icon> used by this component's template throws `TypeError:
-// Invalid URL`. Register the icons this template references up front, the
-// same way the app bootstrap does in apps/listus-app/src/register-ionicons.ts.
+// Invalid URL`. Register the icons supplied by the host. The component
+// registers the new action icons itself.
 addIcons({
   'close-outline': ionicons.closeOutline,
   'trash-outline': ionicons.trashOutline,
   checkmark: ionicons.checkmark,
   trash: ionicons.trash,
-  'camera-outline': ionicons.cameraOutline,
-  'ellipsis-horizontal': ionicons.ellipsisHorizontal,
 });
 
 describe('ListItemComponent linked task authority', () => {
@@ -250,7 +248,7 @@ describe('ListItemComponent linked task authority', () => {
       fixture.detectChanges();
       expect(element.querySelector('[role=alert]')?.textContent).toContain(message);
       expect(element.querySelector<HTMLButtonElement>('.price-save')?.disabled).toBe(true);
-      expect(document.activeElement).toBe(element.querySelector('.price-editor .row-editor-close'));
+      expect(document.activeElement).toBe(element.querySelector('.price-editor .row-editor-close:not(.price-remove)'));
     },
   );
 
@@ -273,11 +271,117 @@ describe('ListItemComponent linked task authority', () => {
     expect(listService.saveShoppingPrice).not.toHaveBeenCalled();
   });
 
+  it('toggles the inline price editor and resumes the same draft from item actions', () => {
+    const fixture = createFixture({ currency: 'EUR', regularUnitPriceMinor: 225 }, 'buy');
+    const element = fixture.nativeElement as HTMLElement;
+    const toggle = element.querySelector<HTMLButtonElement>('.price-toggle');
+    openPrice(fixture);
+    const input = element.querySelector<HTMLInputElement>('input[inputmode=decimal]');
+    expect(document.activeElement).toBe(input);
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    if (!input) {
+      throw new Error('Price input is missing');
+    }
+    input.value = '3.50';
+    input.dispatchEvent(new Event('input'));
+    const actions = element.querySelector<HTMLButtonElement>('.item-action-icon');
+    actions?.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.price-editor')).toBeNull();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(actions?.getAttribute('aria-expanded')).toBe('true');
+    [...element.querySelectorAll<HTMLButtonElement>('.item-actions-menu button')]
+      .find((button) => button.textContent.trim() === 'Edit price')?.click();
+    fixture.detectChanges();
+    expect(element.querySelectorAll('.price-editor')).toHaveLength(1);
+    expect(actions?.getAttribute('aria-expanded')).toBe('false');
+    const restoredInput = element.querySelector<HTMLInputElement>('input[inputmode=decimal]');
+    expect(restoredInput?.value).toBe('3.50');
+    expect(document.activeElement).toBe(restoredInput);
+    toggle?.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.price-editor')).toBeNull();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('returns focus to Actions after removing a price even when the item snapshot is late', () => {
+    const fixture = createFixture({ currency: 'EUR', regularUnitPriceMinor: 225 }, 'buy');
+    const element = fixture.nativeElement as HTMLElement;
+    const save = new Subject<void>();
+    listService.saveShoppingPrice.mockReturnValueOnce(save);
+    openPrice(fixture);
+    element.querySelector<HTMLElement>('.price-editor .price-remove')?.click();
+    fixture.detectChanges();
+    expect(listService.saveShoppingPrice).toHaveBeenCalledWith(expect.objectContaining({
+      priceEdit: expect.objectContaining({ price: {} }),
+    }));
+    save.next();
+    save.complete();
+    fixture.detectChanges();
+    const actions = element.querySelector('.item-action-icon');
+    expect(element.querySelector('.price-toggle')).not.toBeNull();
+    expect(document.activeElement).toBe(actions);
+    fixture.componentRef.setInput('$listItemWithUiState', { brief: { id: 'item-1', title: 'Milk' }, state: {} });
+    fixture.detectChanges();
+    expect(element.querySelector('.price-toggle')).toBeNull();
+    expect(document.activeElement).toBe(actions);
+  });
+
+  it.each([
+    ['superseded', 'see the item’s current price'],
+    ['item-removed', 'item has since been removed'],
+  ])('explains a %s replay and offers Close without issuing a new save', (outcome, message) => {
+    const fixture = createFixture({}, 'buy');
+    const element = fixture.nativeElement as HTMLElement;
+    openPrice(fixture);
+    listService.saveShoppingPrice.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of(outcome));
+    const submit = element.querySelector<HTMLButtonElement>('.price-save');
+    submit?.click();
+    fixture.detectChanges();
+    submit?.click();
+    fixture.detectChanges();
+    const calls = listService.saveShoppingPrice.mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toEqual(calls[1]);
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(message);
+    const close = element.querySelector<HTMLButtonElement>('.price-editor .row-editor-close:not(.price-remove)');
+    expect(close?.textContent?.trim()).toBe('Close');
+    expect(document.activeElement).toBe(close);
+    expect(submit?.disabled).toBe(true);
+    close?.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.price-editor')).toBeNull();
+    expect(document.activeElement).toBe(element.querySelector('.item-action-icon'));
+    expect(listService.saveShoppingPrice).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens the compact task photo control and focuses the photo group', () => {
+    const fixture = createFixture({});
+    const element = fixture.nativeElement as HTMLElement;
+    const toggle = element.querySelector<HTMLButtonElement>('.photo-editor-toggle');
+    expect(toggle?.querySelector('ion-icon')?.getAttribute('name')).toBe('camera-outline');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    toggle?.click();
+    fixture.detectChanges();
+    const group = element.querySelector('.row-photo-editor');
+    expect(group?.getAttribute('aria-label')).toBe('Photo for Pay electricity');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(group);
+    group?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(element.querySelector('.row-photo-editor')).toBeNull();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
+  });
+
   it('only mounts the media editor on request and restores focus on close', () => {
     const fixture = createFixture({}, 'buy');
     const element = fixture.nativeElement as HTMLElement;
     const toggle = element.querySelector<HTMLButtonElement>('.item-action-icon');
     expect(toggle?.getAttribute('aria-label')).toBe('Actions for Milk');
+    expect(toggle?.querySelector('ion-icon')?.getAttribute('name')).toBe('ellipsis-horizontal');
     expect(element.querySelector('.price-toggle')).toBeNull();
     expect(element.querySelector('sneat-media-editor')).toBeNull();
     toggle?.click();

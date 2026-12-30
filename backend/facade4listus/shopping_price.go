@@ -123,11 +123,15 @@ func checkShoppingListGrowth(before int, list *dbo4listus.ListDbo) error {
 	return err
 }
 
-// When a priced list is close to its capacity, a deletion needs to release
-// space. Keep existing recents and skip only the new recent-item copy.
+// When a shopping list is close to its capacity, a deletion needs to release
+// space for existing or first-time pricing. Keep existing recents and skip
+// only the new recent-item copy.
 func cacheRemovedListItems(list *dbo4listus.ListDbo) bool {
 	const minimumHeadroom = 16 << 10
-	size, err := pricedShoppingListSize(list)
+	if list.Type != dbo4listus.ListTypeToBuy {
+		return true
+	}
+	size, err := shoppingListSize(list)
 	return err == nil && size < shoppingListJSONBudget-minimumHeadroom
 }
 

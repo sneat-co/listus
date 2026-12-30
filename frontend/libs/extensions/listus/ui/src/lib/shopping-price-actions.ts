@@ -65,5 +65,5 @@ export interface ShoppingPriceActions {
     shoppingQuantity(item: ShoppingItemSnapshot): number;
     shoppingUnit(item: ShoppingItemSnapshot): string;
   };
-  saveShoppingPrice(request: ShoppingPriceEditRequest): Observable<void>;
+  saveShoppingPrice(request: ShoppingPriceEditRequest): Observable<void | 'superseded' | 'item-removed'>;
 }

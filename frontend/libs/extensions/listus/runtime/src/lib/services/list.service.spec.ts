@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { SneatApiService } from '@sneat/api';
 import { Firestore } from 'firebase/firestore';
-import { of } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
+import type { ShoppingPriceEditRequest } from '../shopping-estimate';
 import { ListService } from './list.service';
 
 vi.mock('firebase/firestore');
@@ -55,6 +56,55 @@ describe('ListService', () => {
       id: 'x7',
       type: 'do',
       brief: { type: 'do', title: 'Sprint' },
+    });
+  });
+
+  describe('shopping price acknowledgments', () => {
+    const price = { currency: 'EUR', regularUnitPriceMinor: 225 };
+    const request: ShoppingPriceEditRequest = {
+      spaceID: 's1',
+      listID: 'buy!groceries',
+      requestID: 'request-1',
+      priceEdit: {
+        itemID: 'milk',
+        expected: { createdAtMS: 0, quantity: 2, unit: 'L' },
+        price,
+      },
+    };
+    const savedItem = { id: 'milk', ...price };
+    const receipt = { alreadyApplied: { resultIDs: ['milk'] } };
+    const post = vi.fn();
+
+    beforeEach(() => {
+      post.mockReset();
+      TestBed.configureTestingModule({
+        providers: [
+          ListService,
+          { provide: Firestore, useValue: {} },
+          { provide: SneatApiService, useValue: { post } },
+        ],
+      });
+    });
+
+    it.each([
+      { response: { items: [savedItem] }, outcome: undefined },
+      { response: { ...receipt, items: [savedItem] }, outcome: undefined },
+      { response: { ...receipt, items: [{ ...savedItem, regularUnitPriceMinor: 0 }] }, outcome: 'superseded' },
+      { response: { ...receipt, items: [{ ...savedItem, currency: 'USD' }] }, outcome: 'superseded' },
+      { response: { ...receipt, items: [{ id: 'milk' }] }, outcome: 'superseded' },
+      { response: { ...receipt, items: [{ id: 'bread' }] }, outcome: 'item-removed' },
+      { response: receipt, outcome: 'item-removed' },
+    ])('reports $outcome without modifying the current item or sending another request', async ({ response, outcome }) => {
+      post.mockReturnValueOnce(of(response));
+      const service = TestBed.inject(ListService);
+      await expect(firstValueFrom(service.saveShoppingPrice(request))).resolves.toBe(outcome);
+      expect(post).toHaveBeenCalledExactlyOnceWith('listus/list_items_create', request);
+    });
+
+    it('requires an item or a confirmed replay', async () => {
+      post.mockReturnValueOnce(of({ items: [] }));
+      const service = TestBed.inject(ListService);
+      await expect(firstValueFrom(service.saveShoppingPrice(request))).rejects.toThrow('The shopping price was not saved');
     });
   });
 

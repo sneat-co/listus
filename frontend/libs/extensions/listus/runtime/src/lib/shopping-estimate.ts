@@ -211,3 +211,6 @@ export interface ShoppingPriceEditRequest extends ShoppingListKey {
     readonly price: ShoppingPrice;
   };
 }
+
+/** Outcome of a saved request whose item has since changed. */
+export type ShoppingPriceSaveOutcome = void | 'superseded' | 'item-removed';

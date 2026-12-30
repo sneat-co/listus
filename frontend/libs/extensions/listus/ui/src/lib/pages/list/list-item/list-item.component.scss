@@ -97,8 +97,8 @@ ion-item ion-buttons[slot='end'] ion-button.list-item-remove-button {
   max-width: 24rem;
 }
 
-.price-editor-actions ion-button::part(native) {
-  min-height: 44px;
+.price-editor-actions .price-remove {
+  color: var(--ion-color-medium-shade);
 }
 
 .price-error {
@@ -119,7 +119,8 @@ ion-item ion-buttons[slot='end'] ion-button.list-item-remove-button {
   cursor: pointer;
 }
 
-.price-save:disabled {
+.price-save:disabled,
+.row-editor-close:disabled {
   opacity: 0.5;
   cursor: default;
 }

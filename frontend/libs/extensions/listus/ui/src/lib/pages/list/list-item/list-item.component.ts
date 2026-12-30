@@ -32,6 +32,8 @@ import {
   IonText,
 } from '@ionic/angular';
 import type { ToastOptions } from '@ionic/core';
+import { addIcons } from 'ionicons';
+import { cameraOutline, ellipsisHorizontal } from 'ionicons/icons';
 import { listItemAnimations } from '@sneat/core';
 import {
   IListContext,
@@ -55,6 +57,8 @@ import { RandomIdService } from '@sneat/random';
 import { ListusComponentBaseParams } from '../../../listus-component-base-params';
 import { ListDialogsService } from '../../dialogs/ListDialogs.service';
 import { IListItemWithUiState } from '../list-item-with-ui-state';
+
+addIcons({ cameraOutline, ellipsisHorizontal });
 
 type PriceDraft = Pick<ShoppingPriceEditRequest, 'spaceID' | 'listID'> &
   Pick<ShoppingPriceEditRequest['priceEdit'], 'itemID' | 'expected'>;
@@ -132,7 +136,7 @@ export class ListItemComponent {
   private readonly priceClose = viewChild<ElementRef<HTMLButtonElement>>('priceClose');
   private readonly priceToggle = viewChild<ElementRef<HTMLButtonElement>>('priceToggle');
   private readonly photoToggle = viewChild<ElementRef<HTMLButtonElement>>('photoToggle');
-  private readonly photoClose = viewChild<ElementRef<HTMLButtonElement>>('photoClose');
+  private readonly photoEditor = viewChild<ElementRef<HTMLElement>>('photoEditor');
   private readonly itemActionsToggle = viewChild<ElementRef<HTMLButtonElement>>('itemActionsToggle');
   private readonly itemActionsMenu = viewChild<ElementRef<HTMLElement>>('itemActionsMenu');
   private readonly itemActionsTarget = signal<IMediaTarget | undefined>(undefined);
@@ -218,6 +222,8 @@ export class ListItemComponent {
   protected readonly $editingPhoto = computed(() => this.currentEditorTarget(this.photoEditorTarget()));
   protected readonly $editingItemActions = computed(() => this.currentEditorTarget(this.itemActionsTarget()));
 
+  protected readonly $showingPriceEditor = computed(() => this.$editingPrice() && !this.$editingItemActions());
+
   private readonly observeDateTask = effect((onCleanup) => {
     const list = this.$list();
     const item = this.$listItemWithUiState().brief;
@@ -262,14 +268,27 @@ export class ListItemComponent {
     return this.params.spaceParams.errorLogger;
   }
 
-  protected openPriceEditor(): void {
+  protected togglePriceEditor(): void {
+    if (this.$showingPriceEditor()) {
+      this.closePriceEditor();
+    } else {
+      this.editPriceFromActions();
+    }
+  }
+
+  private openPriceEditor(): void {
     const list = this.$list();
-    if (!list || !this.$canEditPrice() || this.$editingPrice() || this.priceSaving()) {
+    if (!list || !this.$canEditPrice() || this.priceSaving()) {
+      return;
+    }
+    const existingDraft = this.priceDraft();
+    if (existingDraft && this.$editingPrice()) {
+      this.focusPriceEditor(existingDraft);
       return;
     }
     const item = this.$shoppingItem();
     const price = itemPrice(item);
-    this.priceDraft.set({
+    const draft: PriceDraft = {
       spaceID: list.space.id,
       listID: canonicalListID(list),
       itemID: item.id,
@@ -279,7 +298,8 @@ export class ListItemComponent {
         unit: this.$shoppingUnit(),
         ...price,
       },
-    });
+    };
+    this.priceDraft.set(draft);
     this.priceAmount.set(this.params.listService.shoppingPrices?.shoppingPriceInput(price) ?? '');
     const savedCurrencies = new Set(list.dbo?.items?.flatMap((listedItem) => {
       const { currency } = listedItem as ShoppingItemSnapshot;
@@ -291,22 +311,33 @@ export class ListItemComponent {
     this.priceBlocked.set(false);
     this.invalidPriceField.set(undefined);
     this.failedPriceRequest = undefined;
-    afterNextRender(() => this.priceInput()?.nativeElement.focus(), { injector: this.injector });
+    this.focusPriceEditor(draft);
   }
 
-  protected closePriceEditor(): void {
+  private focusPriceEditor(draft: PriceDraft): void {
+    afterNextRender(() => {
+      if (this.priceDraft() === draft && this.$showingPriceEditor()) {
+        (this.priceBlocked() ? this.priceClose() : this.priceInput())?.nativeElement.focus();
+      }
+    }, { injector: this.injector });
+  }
+
+  protected closePriceEditor(returnToActions = false): void {
     if (this.priceSaving()) {
       return;
     }
     this.priceDraft.set(undefined);
-    afterNextRender(() => (this.priceToggle() ?? this.itemActionsToggle())?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => {
+      const toggle = returnToActions ? this.itemActionsToggle() : this.priceToggle() ?? this.itemActionsToggle();
+      toggle?.nativeElement.focus();
+    }, { injector: this.injector });
   }
 
   protected savePrice(event: Event, remove = false): void {
     event.preventDefault();
     const draft = this.priceDraft();
     const service = this.params.listService;
-    if (!draft || !this.$editingPrice() || !service.shoppingPrices || !service.saveShoppingPrice || this.priceSaving() || this.priceBlocked()) {
+    if (!draft || !this.$showingPriceEditor() || !service.shoppingPrices || !service.saveShoppingPrice || this.priceSaving() || this.priceBlocked()) {
       return;
     }
     const price: ShoppingPrice | undefined = remove ? {} : service.shoppingPrices.parseShoppingPrice(this.priceAmount(), this.priceCurrency());
@@ -336,11 +367,21 @@ export class ListItemComponent {
     this.invalidPriceField.set(undefined);
     this.priceSaving.set(true);
     service.saveShoppingPrice(request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+      next: (outcome) => {
         this.priceSaving.set(false);
-        if (this.priceResultIsCurrent(draft)) {
-          this.closePriceEditor();
+        if (!this.priceResultIsCurrent(draft)) {
+          return;
         }
+        if (!outcome) {
+          this.closePriceEditor(remove);
+          return;
+        }
+        this.failedPriceRequest = undefined;
+        this.priceBlocked.set(true);
+        this.priceError.set(outcome === 'item-removed'
+          ? 'This request was already saved. The item has since been removed.'
+          : 'This request was already saved. Close the editor to see the item’s current price.');
+        this.focusPriceEditor(draft);
       },
       error: (err: unknown) => {
         this.priceSaving.set(false);
@@ -363,11 +404,7 @@ export class ListItemComponent {
             ? 'Check the amount and its currency, then save again.'
             : 'Could not save the price. Check your connection and try again.');
         }
-        afterNextRender(() => {
-          if (this.priceDraft() === draft && this.$editingPrice()) {
-            (this.priceBlocked() ? this.priceClose() : this.priceInput())?.nativeElement.focus();
-          }
-        }, { injector: this.injector });
+        this.focusPriceEditor(draft);
       },
     });
   }
@@ -446,9 +483,8 @@ export class ListItemComponent {
       return;
     }
     this.photoEditorTarget.set(this.$photoTarget());
-    afterNextRender(() => this.photoClose()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this.photoEditor()?.nativeElement.focus(), { injector: this.injector });
   }
-
 
   protected closePhotoEditor(): void {
     this.photoEditorTarget.set(undefined);
