@@ -16,9 +16,33 @@ import (
 	"github.com/sneat-co/sneat-core-modules/spaceus/dbo4spaceus"
 	"github.com/sneat-co/sneat-core-modules/spaceus/dto4spaceus"
 	"github.com/sneat-co/sneat-core-modules/spaceus/receipts4spaceus"
+	"github.com/sneat-co/sneat-go-core/coretypes"
 	"github.com/sneat-co/sneat-go-core/facade"
 	"github.com/sneat-co/sneat-go-core/models/dbmodels"
 )
+
+func TestRunRepeatableMemberListWorkerRequiresMembershipInSystemSpace(t *testing.T) {
+	ctx, db := seedDB(t)
+	space := dbo4spaceus.NewSpaceEntry(testSpaceID)
+	if err := db.Get(ctx, space.Record); err != nil {
+		t.Fatal(err)
+	}
+	space.Data.Type, space.Data.UserIDs = coretypes.SpaceTypeSystem, []string{"another-user"}
+	if err := db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return tx.Set(ctx, space.Record)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	request := dto4listus.ListRequest{SpaceRequest: dto4spaceus.SpaceRequest{SpaceID: testSpaceID}, ListID: dbo4listus.BuyGroceriesListID}
+	_, err := RunRepeatableMemberListWorker(userCtx(ctx), request, receipts4spaceus.Change{},
+		func(facade.ContextWithUser, dal.ReadwriteTransaction, *ListWorkerParams) (struct{}, []string, error) {
+			t.Fatal("non-member reached the shopping mutation")
+			return struct{}{}, nil, nil
+		}, nil)
+	if !errors.Is(err, facade.ErrUnauthorized) {
+		t.Fatalf("non-member: %v", err)
+	}
+}
 
 // unreadableDB fails to read the records of lists in a transaction.
 type unreadableDB struct{ dal.DB }

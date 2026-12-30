@@ -41,12 +41,13 @@ func DeleteListItems(ctx facade.ContextWithUser, request dto4listus.ListItemIDsR
 				}
 				return false
 			}
+			cacheRemoved := cacheRemovedListItems(list.Data)
 			var recentItems []*dbo4listus.ListItemBrief
 			items, removedCount := slice.RemoveInPlace(params.List.Data.Items, func(item *dbo4listus.ListItemBrief) (remove bool) {
 				if remove = removeAll || slices.Contains(request.ItemIDs, item.ID); remove {
 					deletedItems = append(deletedItems, item)
-					if !isInRecentItems(item) {
-						recentItems = append(recentItems, item)
+					if cacheRemoved && !isInRecentItems(item) {
+						recentItems = append(recentItems, withoutShoppingPrice(item))
 					}
 				}
 				return
@@ -69,7 +70,6 @@ func DeleteListItems(ctx facade.ContextWithUser, request dto4listus.ListItemIDsR
 						}
 						list.Data.RecentItems = append(list.Data.RecentItems, prevRecentItem)
 					}
-
 					// This should be after we set the params.ListUpdates
 					params.ListUpdates = append(params.ListUpdates, update.ByFieldName("recentItems", list.Data.RecentItems))
 				}

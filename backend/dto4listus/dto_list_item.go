@@ -14,13 +14,17 @@ import (
 type CreateListItemsRequest struct {
 	ListRequest
 	receipts4spaceus.WithRequestID
-	Items []CreateListItemRequest `json:"items"`
+	Items     []CreateListItemRequest `json:"items"`
+	PriceEdit *ShoppingPriceEdit      `json:"priceEdit,omitempty"`
 }
 
 // Validate returns error if not valid
 func (v CreateListItemsRequest) Validate() error {
 	if err := v.SpaceRequest.Validate(); err != nil {
 		return err
+	}
+	if v.PriceEdit != nil {
+		return v.validatePriceEdit()
 	}
 	for i, item := range v.Items {
 		if err := item.Validate(); err != nil {
@@ -70,6 +74,9 @@ func (v CreateListItemRequest) Validate() error {
 	}
 	if v.DateTask != nil {
 		return validation.NewErrBadRequestFieldValue("dateTask", "is server managed")
+	}
+	if v.Currency != "" || v.RegularUnitPriceMinor != nil {
+		return validation.NewErrBadRequestFieldValue("regularUnitPriceMinor", "use priceEdit for an existing shopping item")
 	}
 	return nil
 }

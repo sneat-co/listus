@@ -85,10 +85,6 @@ test('real @authenticated Listus due task stays linked through its lifecycle', a
   page,
   request,
 }) => {
-  test.skip(
-    process.env['LISTUS_E2E_DATED_TASK'] !== '1',
-    'Requires the integrated local Listus and Calendarius stack',
-  );
   test.setTimeout(120_000);
   const linkedDueErrors: string[] = [];
   page.on('console', (message) => {
@@ -122,9 +118,7 @@ test('real @authenticated Listus due task stays linked through its lifecycle', a
     type: 'do',
     title: `Payments ${suffix}`,
   });
-  const listSubID = createdList.id.startsWith('do!')
-    ? createdList.id.slice('do!'.length)
-    : createdList.id;
+  const listSubID = createdList.id.replace(/^do!/, '');
   const listURL = `/space/family/${spaceID}/list/do/${listSubID}`;
   const title = `Renew insurance ${suffix}`;
 
@@ -137,7 +131,7 @@ test('real @authenticated Listus due task stays linked through its lifecycle', a
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   expect((await firstItemCreate).ok()).toBeTruthy();
   await page.reload();
-  const row = page.locator('ion-reorder').filter({ hasText: title });
+  const row = page.locator('.list-item-row').filter({ hasText: title });
   await expect(row).toBeVisible();
 
   const otherTitle = `Second task ${suffix}`;
@@ -147,7 +141,7 @@ test('real @authenticated Listus due task stays linked through its lifecycle', a
   );
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   expect((await secondItemCreate).ok()).toBeTruthy();
-  const otherRow = page.locator('ion-reorder').filter({ hasText: otherTitle });
+  const otherRow = page.locator('.list-item-row').filter({ hasText: otherTitle });
   await expect(otherRow).toBeVisible();
 
   const initialSave = page.waitForResponse(
@@ -162,18 +156,18 @@ test('real @authenticated Listus due task stays linked through its lifecycle', a
   const reorder = page.waitForResponse(
     (response) => response.url().includes('/v0/listus/list_items_reorder'),
   );
-  await row.dragTo(otherRow);
+  await row.locator('ion-reorder').dragTo(otherRow);
   expect((await reorder).ok()).toBeTruthy();
   await page.reload();
   await expect(
-    page.locator('ion-reorder').filter({ hasText: title }),
+    page.locator('.list-item-row').filter({ hasText: title }),
   ).toBeVisible();
 
   await openCalendarDate(page, spaceID, '2026-09-21');
   await expect(page.getByText(title, { exact: true })).toBeVisible();
 
   await page.goto(listURL);
-  const loadedRow = page.locator('ion-reorder').filter({ hasText: title });
+  const loadedRow = page.locator('.list-item-row').filter({ hasText: title });
   const loadedDueInput = loadedRow.getByLabel(`Change due date for ${title}`);
   await expect
     .poll(
@@ -195,7 +189,7 @@ test('real @authenticated Listus due task stays linked through its lifecycle', a
   await expect(page.getByText(title, { exact: true })).toBeVisible();
 
   await page.goto(listURL);
-  const currentRow = page.locator('ion-reorder').filter({ hasText: title });
+  const currentRow = page.locator('.list-item-row').filter({ hasText: title });
   const completeTask = page.waitForResponse(
     (response) => response.url().includes('/v0/listus/item_date_task_save'),
   );
@@ -204,7 +198,7 @@ test('real @authenticated Listus due task stays linked through its lifecycle', a
 
   await page.locator('ion-segment-button[value="completed"]').click();
   const completedRow = page
-    .locator('ion-reorder')
+    .locator('.list-item-row')
     .filter({ hasText: title })
     .filter({ has: page.locator('ion-checkbox:not([aria-disabled="true"])') });
   await expect(completedRow).toBeVisible();
@@ -220,7 +214,7 @@ test('real @authenticated Listus due task stays linked through its lifecycle', a
 
   await page.locator('ion-segment-button[value="active"]').click();
   const reopenedRow = page
-    .locator('ion-reorder')
+    .locator('.list-item-row')
     .filter({ hasText: title })
     .filter({
       has: page.locator(
