@@ -48,11 +48,11 @@
           type="button"
           class="price-toggle"
           [attr.aria-expanded]="$editingPrice()"
-          [attr.aria-label]="($shoppingLine() ? 'Edit' : 'Set') + ' regular price for ' + listItem.title"
-          [disabled]="$isSettingIsDone()"
+          [attr.aria-label]="$priceActionName()"
+          [disabled]="$isSettingIsDone() || priceSaving()"
           (click)="$event.stopPropagation(); openPriceEditor()"
         >
-          @if ($shoppingLine(); as line) { ≈ {{ line }} } @else { Set price }
+          {{ $priceActionLabel() }}
         </button>
       } @else if ($isShoppingItem() && $shoppingLine(); as line) {
         <ion-text class="price-amount">≈ {{ line }}</ion-text>
@@ -214,7 +214,9 @@
           inputmode="decimal"
           maxlength="24"
           [value]="priceAmount()"
-          [disabled]="priceSaving() || priceStale()"
+          [disabled]="priceSaving() || priceBlocked()"
+          [attr.aria-invalid]="invalidPriceField() === 'amount' ? 'true' : null"
+          [attr.aria-describedby]="invalidPriceField() === 'amount' ? 'price-error-' + listItem.id : null"
           (input)="priceAmount.set(priceInput.value)"
           (keydown.enter)="savePrice($event)"
         />
@@ -228,24 +230,26 @@
           maxlength="3"
           placeholder="EUR"
           [value]="priceCurrency()"
-          [disabled]="priceSaving() || priceStale()"
+          [disabled]="priceSaving() || priceBlocked()"
+          [attr.aria-invalid]="invalidPriceField() === 'currency' ? 'true' : null"
+          [attr.aria-describedby]="invalidPriceField() === 'currency' ? 'price-error-' + listItem.id : null"
           (input)="priceCurrency.set(currencyInput.value)"
           (keydown.enter)="savePrice($event)"
         />
       </label>
     </div>
     @if (priceError()) {
-      <p class="price-error" role="alert">{{ priceError() }}</p>
+      <p class="price-error" role="alert" [id]="'price-error-' + listItem.id">{{ priceError() }}</p>
     }
     <div class="price-editor-actions">
       @if ($draftHasPrice()) {
         <ion-button type="button" fill="clear" color="medium" size="small"
-          [disabled]="priceSaving() || priceStale()" (click)="savePrice($event, true)">Remove price</ion-button>
+          [disabled]="priceSaving() || priceBlocked()" (click)="savePrice($event, true)">Remove price</ion-button>
       }
       <ion-button type="button" fill="clear" size="small" [disabled]="priceSaving()" (click)="closePriceEditor()">
-        {{ priceStale() ? 'Close' : 'Cancel' }}
+        {{ priceBlocked() ? 'Close' : 'Cancel' }}
       </ion-button>
-      <button type="submit" class="price-save" [disabled]="priceSaving() || priceStale()" (click)="savePrice($event)">
+      <button type="submit" class="price-save" [disabled]="priceSaving() || priceBlocked()" (click)="savePrice($event)">
         @if (priceSaving()) { <ion-spinner name="lines-small" aria-hidden="true" /> Saving… } @else { Save price }
       </button>
     </div>

@@ -41,11 +41,17 @@ func DeleteListItems(ctx facade.ContextWithUser, request dto4listus.ListItemIDsR
 				}
 				return false
 			}
+			buy := list.Data.Type == dbo4listus.ListTypeToBuy
+			cacheRemoved := true
+			if buy {
+				size, err := shoppingListSize(list.Data)
+				cacheRemoved = err == nil && size < shoppingListJSONBudget
+			}
 			var recentItems []*dbo4listus.ListItemBrief
 			items, removedCount := slice.RemoveInPlace(params.List.Data.Items, func(item *dbo4listus.ListItemBrief) (remove bool) {
 				if remove = removeAll || slices.Contains(request.ItemIDs, item.ID); remove {
 					deletedItems = append(deletedItems, item)
-					if !isInRecentItems(item) {
+					if cacheRemoved && !isInRecentItems(item) {
 						recentItems = append(recentItems, withoutShoppingPrice(item))
 					}
 				}
@@ -59,7 +65,7 @@ func DeleteListItems(ctx facade.ContextWithUser, request dto4listus.ListItemIDsR
 					update.ByFieldName("items", params.List.Data.Items),
 					update.ByFieldName("count", len(params.List.Data.Items)),
 				)
-				if len(recentItems) > 0 {
+				if len(recentItems) > 0 || buy {
 					slices.Reverse(recentItems)
 					prevRecentItems := list.Data.RecentItems
 					list.Data.RecentItems = recentItems
@@ -68,6 +74,9 @@ func DeleteListItems(ctx facade.ContextWithUser, request dto4listus.ListItemIDsR
 							break
 						}
 						list.Data.RecentItems = append(list.Data.RecentItems, prevRecentItem)
+					}
+					if buy {
+						list.Data.RecentItems = boundRecentShoppingItems(list.Data.RecentItems)
 					}
 
 					// This should be after we set the params.ListUpdates

@@ -41,3 +41,23 @@ func TestShoppingPriceUsesTheExistingAuthorizedSave(t *testing.T) {
 		t.Fatalf("rejected save wrote %v", api.writes.keys)
 	}
 }
+
+func TestFullShoppingListGetsDistinctHTTPStatus(t *testing.T) {
+	api := newTestAPI(t)
+	item := storedItem("item1", strings.Repeat("B", 512<<10))
+	api.change(dbo4listus.BuyGroceriesListID, func(list *dbo4listus.ListDbo) {
+		list.Items = []*dbo4listus.ListItemBrief{item}
+	})
+	price := fmt.Sprintf(`{"spaceID":"family1","listID":"buy!groceries","requestID":%q,"priceEdit":{"itemID":"item1","expected":{"createdAtMS":%d,"quantity":0,"unit":""},"price":{"currency":"SLE","regularUnitPriceMinor":225}}}`, id1, item.CreatedAt.UnixMilli())
+	api.add("ann", price, http.StatusRequestEntityTooLarge)
+	api.add("ann", strings.Replace(price, `"quantity":0`, `"quantity":2`, 1), http.StatusConflict)
+	api.add("outsider", price, http.StatusUnauthorized)
+	api.change("buy!template", func(list *dbo4listus.ListDbo) {
+		list.Items = []*dbo4listus.ListItemBrief{storedItem("milk", "Milk")}
+	})
+	const template = `{"spaceID":"family1","sourceListID":"buy!template","destinationListID":"buy!groceries","requestID":"new-request"}`
+	decode(t, api.call("ann", http.MethodPost, "/v0/listus/list_templates_apply", template), http.StatusRequestEntityTooLarge)
+	if len(api.writes.keys) != 0 {
+		t.Fatalf("failing requests wrote %v", api.writes.keys)
+	}
+}

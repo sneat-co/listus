@@ -141,7 +141,7 @@ func TestShoppingTemplateKeepsPriceWithItsOriginalItem(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.RequestID = "capacity-check"
-	if _, err := ApplyListTemplate(user, request); !errors.Is(err, facade.ErrConflict) {
+	if _, err := ApplyListTemplate(user, request); !errors.Is(err, ErrShoppingListCapacity) {
 		t.Fatalf("template over capacity: %v", err)
 	}
 }

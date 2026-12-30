@@ -73,6 +73,10 @@ func ApplyListTemplate(ctx facade.ContextWithUser, request dto4listus.ApplyListT
 		if getErr := tx.Get(ctx, source.Record); getErr != nil {
 			return fmt.Errorf("source template list: %w", getErr)
 		}
+		before, err := shoppingListSize(params.List.Data)
+		if err != nil {
+			return err
+		}
 		for _, templateItem := range source.Data.Items {
 			if templateItem == nil {
 				continue
@@ -100,10 +104,8 @@ func ApplyListTemplate(ctx facade.ContextWithUser, request dto4listus.ApplyListT
 		if validateErr := params.List.Data.Validate(); validateErr != nil {
 			return fmt.Errorf("resulting destination list: %w", validateErr)
 		}
-		if params.List.Data.Type == dbo4listus.ListTypeToBuy && len(result.Added) != 0 {
-			if err := checkShoppingListCapacity(params.List.Data); err != nil {
-				return err
-			}
+		if err := checkShoppingListGrowth(before, params.List.Data); err != nil {
+			return err
 		}
 		if destinationExists {
 			params.List.Record.MarkAsChanged()

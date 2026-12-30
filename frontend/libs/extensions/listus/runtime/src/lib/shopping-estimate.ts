@@ -1,3 +1,5 @@
+import { currencyExponents } from './shopping-currency-exponents';
+
 export interface ShoppingPrice {
   readonly currency?: string;
   readonly regularUnitPriceMinor?: number;
@@ -42,7 +44,7 @@ function estimateLine(
   const quantity = shoppingQuantity(item);
   if (
     !currency ||
-    !isShoppingCurrency(currency) ||
+    shoppingCurrencyExponent(currency) === undefined ||
     price === undefined ||
     !Number.isSafeInteger(price) ||
     price < 0 ||
@@ -127,32 +129,30 @@ export function estimateShoppingLine(
   return typeof line === 'object' ? line : undefined;
 }
 
-const currencyNames = new Intl.DisplayNames('en', {
-  type: 'currency',
-  fallback: 'none',
-});
-const isShoppingCurrency = (code: string): boolean =>
-  /^[A-Z]{3}$/.test(code) &&
-  code !== 'XXX' &&
-  code !== 'XTS' &&
-  !!currencyNames.of(code);
-
-function priceFormatter(currency: string, locale?: string): Intl.NumberFormat {
-  return new Intl.NumberFormat(locale, { style: 'currency', currency });
-}
-
-function minorPlaces(formatter: Intl.NumberFormat): number {
-  return formatter.resolvedOptions().maximumFractionDigits ?? 0;
+/** Pinned ISO 4217 scale used for stored prices in both client and server. */
+export function shoppingCurrencyExponent(code: string): number | undefined {
+  return Object.prototype.hasOwnProperty.call(currencyExponents, code)
+    ? currencyExponents[code as keyof typeof currencyExponents]
+    : undefined;
 }
 
 export function formatShoppingMoney(
   total: ShoppingCurrencyTotal,
   locale?: string,
 ): string {
-  const formatter = priceFormatter(total.currency, locale);
-  const power = BigInt(10) ** BigInt(minorPlaces(formatter));
+  const places = shoppingCurrencyExponent(total.currency);
+  if (places === undefined) {
+    return '';
+  }
+  const formatter = new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: total.currency,
+    minimumFractionDigits: places,
+    maximumFractionDigits: places,
+  });
+  const power = 10n ** BigInt(places);
   const minor = BigInt(total.amountMinor);
-  const fraction = String(minor % power).padStart(minorPlaces(formatter), '0');
+  const fraction = String(minor % power).padStart(places, '0');
   const localDigit = new Intl.NumberFormat(locale, { useGrouping: false });
   return formatter
     .formatToParts(minor / power)
@@ -165,10 +165,10 @@ export function formatShoppingMoney(
 }
 
 export function shoppingPriceInput(price: ShoppingPrice): string {
-  if (!price.currency || price.regularUnitPriceMinor === undefined) {
+  const places = shoppingCurrencyExponent(price.currency ?? '');
+  if (places === undefined || price.regularUnitPriceMinor === undefined) {
     return '';
   }
-  const places = minorPlaces(priceFormatter(price.currency));
   const digits = String(price.regularUnitPriceMinor).padStart(places + 1, '0');
   return places
     ? `${digits.slice(0, -places)}.${digits.slice(-places)}`
@@ -180,11 +180,11 @@ export function parseShoppingPrice(
   code: string,
 ): ShoppingPrice | undefined {
   const currency = code.trim().toUpperCase();
-  if (!isShoppingCurrency(currency)) {
+  const places = shoppingCurrencyExponent(currency);
+  if (places === undefined) {
     return undefined;
   }
   const parts = /^(\d+)(?:[.,](\d+))?$/.exec(amount.trim());
-  const places = minorPlaces(priceFormatter(currency));
   if (!parts || (parts[2]?.length ?? 0) > places) {
     return undefined;
   }

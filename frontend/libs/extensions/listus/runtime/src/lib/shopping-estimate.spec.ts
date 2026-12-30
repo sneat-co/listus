@@ -4,6 +4,7 @@ import {
   formatShoppingMoney,
   parseShoppingPrice,
   shoppingPriceInput,
+  shoppingCurrencyExponent,
   ShoppingEstimateItem,
 } from './shopping-estimate';
 
@@ -15,6 +16,53 @@ const item = (
 ): ShoppingEstimateItem => ({ currency, regularUnitPriceMinor, quantity });
 
 describe('shopping price estimate', () => {
+  it('uses the pinned ISO exponents even when Intl reports a different scale', () => {
+    const resolved = new Intl.NumberFormat().resolvedOptions();
+    const spy = vi
+      .spyOn(Intl.NumberFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({
+        ...resolved,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      });
+    try {
+      for (const [currency, places] of Object.entries({
+        RSD: 2,
+        IQD: 3,
+        ALL: 2,
+        LBP: 2,
+        AFN: 2,
+        SLE: 2,
+        XCG: 2,
+        ZWG: 2,
+        CLF: 4,
+        JPY: 0,
+      })) {
+        const price = parseShoppingPrice('250', currency);
+        const digits = places ? `.${'0'.repeat(places)}` : '';
+        expect(shoppingCurrencyExponent(currency)).toBe(places);
+        expect(price?.regularUnitPriceMinor).toBe(250 * 10 ** places);
+        expect(price && shoppingPriceInput(price)).toBe(`250${digits}`);
+        expect(
+          formatShoppingMoney(
+            { currency, amountMinor: 250 * 10 ** places },
+            'en-IE',
+          ),
+        ).toContain(`250${digits}`);
+      }
+      expect(parseShoppingPrice('12.345', 'IQD')?.regularUnitPriceMinor).toBe(
+        12345,
+      );
+      expect(parseShoppingPrice('12.345', 'RSD')).toBeUndefined();
+      expect(shoppingCurrencyExponent('constructor')).toBeUndefined();
+      expect(
+        shoppingPriceInput({ currency: 'XXX', regularUnitPriceMinor: 0 }),
+      ).toBe('');
+      expect(formatShoppingMoney({ currency: 'ZZZ', amountMinor: 0 })).toBe('');
+    } finally {
+      spy.mockRestore();
+    }
+  });
   it('gives approximately €4.50 for two at €2.25', () => {
     const milk = item('EUR', 225, 2);
     expect(estimateShoppingLine(milk)).toEqual({

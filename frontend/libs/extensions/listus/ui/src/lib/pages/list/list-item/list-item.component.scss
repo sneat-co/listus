@@ -33,7 +33,10 @@ ion-item ion-buttons[slot='end'] ion-button.list-item-remove-button {
 .price-toggle,
 .price-amount {
   display: block;
-  white-space: nowrap;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
   font-variant-numeric: tabular-nums;
 }
 
@@ -81,6 +84,7 @@ ion-item ion-buttons[slot='end'] ion-button.list-item-remove-button {
   background: var(--ion-background-color);
   color: var(--ion-text-color);
   font: inherit;
+  font-size: 1rem;
 }
 
 .price-editor-actions {
@@ -89,6 +93,11 @@ ion-item ion-buttons[slot='end'] ion-button.list-item-remove-button {
   justify-content: flex-end;
   gap: 0.25rem;
   margin-top: 0.5rem;
+  max-width: 24rem;
+}
+
+.price-editor-actions ion-button::part(native) {
+  min-height: 44px;
 }
 
 .price-error {

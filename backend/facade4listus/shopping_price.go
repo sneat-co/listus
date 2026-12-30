@@ -2,6 +2,7 @@ package facade4listus
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -13,6 +14,10 @@ import (
 	"github.com/sneat-co/sneat-core-modules/spaceus/receipts4spaceus"
 	"github.com/sneat-co/sneat-go-core/facade"
 )
+
+const shoppingListJSONBudget = 512 << 10
+
+var ErrShoppingListCapacity = errors.New("shopping list is full; remove some items first")
 
 func saveShoppingPrice(ctx facade.ContextWithUser, request dto4listus.CreateListItemsRequest) (
 	dto4listus.CreateListItemResponse, dal4listus.ListEntry, error,
@@ -69,30 +74,58 @@ func applyShoppingPrice(params *dal4listus.ListWorkerParams, edit *dto4listus.Sh
 	}
 	updated := *item
 	updated.ShoppingPrice = *edit.Price
-	list.Items[index] = &updated
-	if updated.RegularUnitPriceMinor != nil {
-		if err := checkShoppingListCapacity(list); err != nil {
+	// An existing price always uses one Firestore integer and three currency
+	// letters, even when the new integer has more JSON digits.
+	if updated.RegularUnitPriceMinor != nil && (item.RegularUnitPriceMinor == nil || item.Currency == "") {
+		before, err := shoppingListSize(list)
+		if err != nil {
+			return nil, err
+		}
+		list.Items[index] = &updated
+		if err := checkShoppingListGrowth(before, list); err != nil {
 			return nil, err
 		}
 	}
+	list.Items[index] = &updated
 	params.List.Record.MarkAsChanged()
 	params.ListUpdates = []update.Update{update.ByFieldName("items", list.Items)}
 	return &updated, nil
 }
 
-// checkShoppingListCapacity uses a conservative JSON budget with headroom for
-// Firestore's numeric values, map overhead, document name, and legacy fields.
-// The ordinary list still fits in one document and needs only a keyed read.
-func checkShoppingListCapacity(list *dbo4listus.ListDbo) error {
-	const shoppingListJSONBudget = 512 << 10
+func shoppingListSize(list *dbo4listus.ListDbo) (int, error) {
+	if list.Type != dbo4listus.ListTypeToBuy {
+		return 0, nil
+	}
 	encoded, err := json.Marshal(list)
 	if err != nil {
-		return fmt.Errorf("encode shopping list to check its size: %w", err)
+		return 0, fmt.Errorf("encode shopping list to check its size: %w", err)
 	}
-	if len(encoded) >= shoppingListJSONBudget {
-		return fmt.Errorf("%w: shopping list is full; remove some items first", facade.ErrConflict)
+	return len(encoded), nil
+}
+
+// The JSON budget leaves headroom for Firestore's document overhead. Changes
+// to an already large list may keep its size or make it smaller.
+func checkShoppingListGrowth(before int, list *dbo4listus.ListDbo) error {
+	after, err := shoppingListSize(list)
+	if after >= shoppingListJSONBudget && after > before {
+		return ErrShoppingListCapacity
 	}
-	return nil
+	return err
+}
+
+func boundRecentShoppingItems(items []*dbo4listus.ListItemBrief) []*dbo4listus.ListItemBrief {
+	const historyBudget = 16 << 10
+	var recent []*dbo4listus.ListItemBrief
+	remaining := historyBudget
+	for _, item := range items {
+		encoded, err := json.Marshal(item)
+		if err != nil || len(encoded)+1 > remaining {
+			continue
+		}
+		recent = append(recent, item)
+		remaining -= len(encoded) + 1
+	}
+	return recent
 }
 
 // Price belongs to the retained list item. Templates and recent-item records

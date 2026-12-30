@@ -114,6 +114,10 @@ func createListItemsTxWorker(
 			}
 		}
 	}
+	before, err := shoppingListSize(list.Data)
+	if err != nil {
+		return response, list, err
+	}
 
 	listBrief, isExistingBrief := params.SpaceModuleEntry.Data.Lists[string(request.ListID)]
 	if !isExistingBrief {
@@ -164,11 +168,6 @@ func createListItemsTxWorker(
 		err = fmt.Errorf("list record is not valid: %w", err)
 		return
 	}
-	if list.Data.Type == dbo4listus.ListTypeToBuy {
-		if err = checkShoppingListCapacity(list.Data); err != nil {
-			return
-		}
-	}
 	if list.Record.Exists() {
 		updates := []update.Update{
 			update.ByFieldName("items", list.Data.Items),
@@ -183,11 +182,17 @@ func createListItemsTxWorker(
 				return
 			}
 		}
+		if err = checkShoppingListGrowth(before, list.Data); err != nil {
+			return
+		}
 		if err = txUpdateInCreateListItems(ctx, tx, list.Key, updates); err != nil {
 			err = fmt.Errorf("failed to update list record: %w", err)
 			return
 		}
 	} else {
+		if err = checkShoppingListGrowth(before, list.Data); err != nil {
+			return
+		}
 		if err = txInsertInCreateListItems(ctx, tx, list.Record); err != nil {
 			err = fmt.Errorf("failed to insert list record: %w", err)
 			return

@@ -2,6 +2,9 @@ package dbo4listus
 
 import (
 	"encoding/json"
+	"os"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/sneat-co/listus/backend/const4listus"
@@ -35,6 +38,43 @@ func TestShoppingPriceFields(t *testing.T) {
 	encoded, err := json.Marshal(ListItemBase{Title: "Sample", ShoppingPrice: valid})
 	if err != nil || string(encoded) != `{"title":"Sample","currency":"EUR","regularUnitPriceMinor":0}` {
 		t.Fatalf("embedded fields: %s (%v)", encoded, err)
+	}
+}
+
+func TestShoppingCurrencyExponents(t *testing.T) {
+	for code, want := range map[string]int{
+		"EUR": 2, "JPY": 0, "KWD": 3, "RSD": 2, "ALL": 2, "IQD": 3,
+		"LBP": 2, "AFN": 2, "SLE": 2, "XCG": 2, "ZWG": 2, "CLF": 4,
+	} {
+		if got, ok := ShoppingCurrencyExponent(code); !ok || got != want {
+			t.Errorf("%s exponent = %d, supported = %t, want %d", code, got, ok, want)
+		}
+		if err := (ShoppingPrice{code, new(int64(0))}).Validate(); err != nil {
+			t.Errorf("%s rejected: %v", code, err)
+		}
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("an invalid embedded currency table must fail at startup")
+		}
+	}()
+	parseShoppingCurrencyData([]byte("invalid"))
+}
+
+func TestWebAndGoUseTheSameShoppingCurrencyExponents(t *testing.T) {
+	data, err := os.ReadFile("../../frontend/libs/extensions/listus/runtime/src/lib/shopping-currency-exponents.ts")
+	if os.IsNotExist(err) {
+		if _, gitErr := os.Stat("../../.git"); os.IsNotExist(gitErr) {
+			t.Skip("the published Go module omits the frontend; parity is checked in the repository")
+		}
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, mapping, found := strings.Cut(string(data), "export const currencyExponents = ")
+	mapping, foundEnd := strings.CutSuffix(strings.TrimSpace(mapping), " as const;")
+	if !found || !foundEnd || !reflect.DeepEqual(parseShoppingCurrencyData([]byte(mapping)), shoppingCurrencyExponents) {
+		t.Fatal("Go and frontend currency exponents differ; rerun frontend/scripts/generate-shopping-currency-data.mjs")
 	}
 }
 

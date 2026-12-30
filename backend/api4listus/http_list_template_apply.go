@@ -17,5 +17,8 @@ func httpPostApplyListTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := applyListTemplate(ctx, request)
+	if writeShoppingListCapacityError(w, r, err) {
+		return
+	}
 	apicore.ReturnJSON(ctx, w, r, http.StatusOK, err, &result)
 }

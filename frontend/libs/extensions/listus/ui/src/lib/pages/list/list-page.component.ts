@@ -138,7 +138,7 @@ export class ListPageComponent extends BaseListPage {
     this.listService.shoppingPrices?.formatShoppingMoney(total) ?? '';
   protected readonly shoppingEstimate = computed(() => {
     const list = this.$list();
-    if (!list?.dbo || list.type !== 'buy') {
+    if (list?.dbo?.type !== 'buy') {
       return undefined;
     }
     return this.listService.shoppingPrices?.estimateShoppingList({
