@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  computed,
   effect,
   afterNextRender,
   Injector,
@@ -27,7 +28,6 @@ import {
   IonItem,
   IonLabel,
   IonList,
-  IonReorder,
   IonReorderGroup,
   IonRow,
   IonSegment,
@@ -55,6 +55,7 @@ import {
   IReorderListItemsRequest,
   ISetListItemsIsComplete,
 } from '@sneat/extension-listus-contract';
+import { CurrencyTotal } from '../../shopping-price-actions';
 import { takeUntil } from 'rxjs';
 import { ListusComponentBaseParams } from '../../listus-component-base-params';
 import { IListusAppStateService } from '../../services';
@@ -107,7 +108,6 @@ import { listEmoji } from '../lists/built-in-lists';
     IonCol,
     IonRow,
     IonGrid,
-    IonReorder,
     IonSpinner,
     IonFooter,
     ConnectionStatusChipComponent,
@@ -132,6 +132,18 @@ export class ListPageComponent extends BaseListPage {
   private readonly focusItemID = inject(ActivatedRoute).snapshot.queryParamMap.get('itemID');
 
   protected readonly listEmoji = listEmoji;
+  protected readonly formatShoppingMoney = (total: CurrencyTotal): string =>
+    this.listService.shoppingPrices?.formatShoppingMoney(total) ?? '';
+  protected readonly shoppingEstimate = computed(() => {
+    const list = this.$list();
+    if (list?.dbo?.type !== 'buy') {
+      return undefined;
+    }
+    return this.listService.shoppingPrices?.estimateShoppingList({
+      spaceID: list.space.id,
+      listID: list.id.includes('!') ? list.id : `buy!${list.id}`,
+    }, list.dbo);
+  });
   protected readonly isPersisting = signal(false);
   protected readonly isHideWatched = signal(false);
   protected readonly isReordering = signal(false);

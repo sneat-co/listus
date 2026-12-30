@@ -40,9 +40,32 @@ import {
   IApplyListTemplateResult,
 } from '@sneat/extension-listus-contract';
 import { listShortID } from '../list-id';
+import {
+  ShoppingPrice,
+  ShoppingPriceEditRequest,
+  ShoppingPriceSaveOutcome,
+  estimateShoppingLine,
+  estimateShoppingList,
+  formatShoppingMoney,
+  hasAmbiguousShoppingPriceComma,
+  parseShoppingPrice,
+  shoppingPriceInput,
+  shoppingQuantity,
+  shoppingUnit,
+} from '../shopping-estimate';
 
 @Injectable()
 export class ListService extends ModuleSpaceItemService<IListBrief, IListDbo> {
+  public readonly shoppingPrices = {
+    estimateShoppingLine,
+    estimateShoppingList,
+    formatShoppingMoney,
+    hasAmbiguousShoppingPriceComma,
+    parseShoppingPrice,
+    shoppingPriceInput,
+    shoppingQuantity,
+    shoppingUnit,
+  };
   private readonly listusSpaceRecords: SneatFirestoreService<
     IListusSpaceDbo,
     IListusSpaceDbo
@@ -127,6 +150,28 @@ export class ListService extends ModuleSpaceItemService<IListBrief, IListDbo> {
       items: params.items,
     };
     return this.sneatApiService.post('listus/list_items_create', request);
+  }
+
+  public saveShoppingPrice(request: ShoppingPriceEditRequest): Observable<ShoppingPriceSaveOutcome> {
+    return this.sneatApiService.post<{
+      readonly items?: readonly ({ readonly id: string } & ShoppingPrice)[];
+      readonly alreadyApplied?: object;
+    }>('listus/list_items_create', request).pipe(map((response) => {
+      const currentItem = response?.items?.find((item) => item.id === request.priceEdit.itemID);
+      if (response?.alreadyApplied) {
+        if (!currentItem) {
+          return 'item-removed';
+        }
+        const { price } = request.priceEdit;
+        if (currentItem.currency !== price.currency ||
+          currentItem.regularUnitPriceMinor !== price.regularUnitPriceMinor) {
+          return 'superseded';
+        }
+      } else if (!currentItem) {
+        throw new Error('The shopping price was not saved');
+      }
+      return undefined;
+    }));
   }
 
   public applyListTemplate(

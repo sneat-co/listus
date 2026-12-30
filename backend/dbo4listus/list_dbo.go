@@ -195,6 +195,13 @@ func (v *ListDbo) AddListItem(item *ListItemBrief) (addedItem *ListItemBrief) {
 			addedItem = existingItem
 			if existingItem.IsDone() {
 				existingItem.Status = item.Status
+				if v.Type == ListTypeToBuy && existingItem.RegularUnitPriceMinor != nil && !item.IsDone() && item.Quantity > 0 {
+					if existingItem.Unit != item.Unit {
+						existingItem.ShoppingPrice = ShoppingPrice{}
+					}
+					existingItem.Quantity = item.Quantity
+					existingItem.Unit = item.Unit
+				}
 			}
 			return
 		}
