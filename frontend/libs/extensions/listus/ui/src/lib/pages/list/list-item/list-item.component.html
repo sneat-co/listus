@@ -242,7 +242,7 @@
     }
     @if (!listItem.dateTask) {
       <button type="button" class="row-editor-close item-action-remove" [attr.aria-label]="'Remove item ' + listItem.title" (click)="closeItemActions(); confirmDeleteFromList(listItem, $event)">
-        Remove
+        Remove item
       </button>
     }
   </div>

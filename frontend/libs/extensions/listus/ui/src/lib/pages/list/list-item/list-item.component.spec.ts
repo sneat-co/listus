@@ -397,6 +397,29 @@ describe('ListItemComponent linked task authority', () => {
     expect(document.activeElement).toBe(toggle);
   });
 
+  it('labels row removal explicitly and keeps its confirmation and return focus', () => {
+    const fixture = createFixture({}, 'buy');
+    const element = fixture.nativeElement as HTMLElement;
+    const toggle = element.querySelector<HTMLButtonElement>('.item-action-icon');
+    expect(element.querySelector('.item-action-remove')).toBeNull();
+    toggle?.click();
+    fixture.detectChanges();
+
+    const remove = element.querySelector<HTMLButtonElement>('.item-action-remove');
+    expect(remove?.textContent?.trim()).toBe('Remove item');
+    expect(remove?.getAttribute('aria-label')).toBe('Remove item Milk');
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    try {
+      remove?.click();
+      fixture.detectChanges();
+      expect(confirmation).toHaveBeenCalledExactlyOnceWith('Remove "Milk" from this list?');
+      expect(listService.deleteListItems).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(toggle);
+    } finally {
+      confirmation.mockRestore();
+    }
+  });
+
   it('mounts a reorder handle only in reorder mode', () => {
     const fixture = createFixture({}, 'buy');
     const element = fixture.nativeElement as HTMLElement;
